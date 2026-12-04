@@ -1,0 +1,397 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ir al Perfil de TikTok por ID</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter de Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        tiktokCyan: '#25F4EE',
+                        tiktokPink: '#FE2C55',
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 selection:bg-tiktokPink selection:text-white">
+
+    <!-- Contenedor principal -->
+    <main class="w-full max-w-md bg-slate-900/90 border border-slate-800 rounded-3xl shadow-2xl p-6 sm:p-8 backdrop-blur-md">
+        
+        <!-- Encabezado con ícono -->
+        <header class="flex flex-col items-center text-center mb-6">
+            <div class="w-14 h-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center mb-4 shadow-lg relative overflow-hidden">
+                <!-- Ícono SVG minimalista estilo nota musical -->
+                <svg class="w-7 h-7 text-white relative z-10" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z"/>
+                </svg>
+                <div class="absolute -bottom-2 -left-2 w-8 h-8 bg-tiktokCyan/30 blur-md rounded-full"></div>
+                <div class="absolute -top-2 -right-2 w-8 h-8 bg-tiktokPink/30 blur-md rounded-full"></div>
+            </div>
+            <h1 class="text-2xl font-bold tracking-tight text-white">Perfil de TikTok por ID</h1>
+            <p class="text-sm text-slate-400 mt-1.5">
+                Pega el ID en formato <span class="text-slate-200 font-medium bg-slate-800 px-1.5 py-0.5 rounded-md">ID 7616932988597339137</span>
+            </p>
+        </header>
+
+        <!-- Formulario principal -->
+        <form id="redirectForm" class="space-y-5" novalidate>
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <label for="idInput" class="block text-sm font-medium text-slate-300">
+                        Ingresa o pega el ID
+                    </label>
+                    <button 
+                        type="button" 
+                        id="exampleBtn"
+                        class="text-xs font-medium text-tiktokCyan hover:text-cyan-300 transition-colors py-1 px-2 rounded-lg hover:bg-slate-800"
+                    >
+                        Usar ejemplo
+                    </button>
+                </div>
+
+                <div class="relative">
+                    <input 
+                        type="text" 
+                        id="idInput" 
+                        name="idInput"
+                        placeholder="Ej: ID 7616932988597339137"
+                        autocomplete="off"
+                        class="w-full bg-slate-950 border border-slate-700 focus:border-tiktokPink focus:ring-2 focus:ring-tiktokPink/30 rounded-2xl py-3.5 pl-4 pr-12 text-base text-white placeholder-slate-500 outline-none transition-all"
+                    >
+                    <!-- Botón para limpiar el campo -->
+                    <button 
+                        type="button" 
+                        id="clearBtn" 
+                        aria-label="Limpiar texto"
+                        class="hidden absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 rounded-xl transition-colors"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Mensaje de estado / validación -->
+                <p id="statusText" class="text-xs text-slate-400 mt-2 min-h-[1rem]">
+                    Se extraerán automáticamente los números del ID.
+                </p>
+            </div>
+
+            <!-- Tarjeta de vista previa del enlace generado -->
+            <div id="previewBox" class="hidden bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 transition-all">
+                <span class="block text-[11px] uppercase tracking-wider font-semibold text-slate-400 mb-1">
+                    Enlace generado
+                </span>
+                <p id="generatedUrlText" class="text-xs sm:text-sm text-tiktokCyan break-all font-mono select-all"></p>
+            </div>
+
+            <!-- Botones de acción -->
+            <div class="flex flex-col sm:flex-row gap-3 pt-1">
+                <button 
+                    type="submit" 
+                    id="openBtn"
+                    disabled
+                    class="flex-1 flex items-center justify-center gap-2 bg-tiktokPink hover:bg-rose-500 disabled:bg-slate-800 disabled:text-slate-500 disabled:cursor-not-allowed text-white font-semibold py-3.5 px-5 rounded-2xl shadow-lg shadow-tiktokPink/20 disabled:shadow-none transition-all active:scale-[0.98]"
+                >
+                    <span>Ir al perfil</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+                    </svg>
+                </button>
+
+                <button 
+                    type="button" 
+                    id="copyBtn"
+                    disabled
+                    class="sm:w-auto flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 disabled:bg-slate-800/50 disabled:text-slate-600 disabled:cursor-not-allowed text-slate-200 font-medium py-3.5 px-4 rounded-2xl border border-slate-700 disabled:border-slate-800 transition-all active:scale-[0.98]"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                    </svg>
+                    <span>Copiar</span>
+                </button>
+            </div>
+        </form>
+
+        <!-- Sección de historial reciente -->
+        <section id="historySection" class="hidden mt-7 pt-5 border-t border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Recientes</h2>
+                <button 
+                    type="button" 
+                    id="clearHistoryBtn" 
+                    class="text-xs text-slate-400 hover:text-tiktokPink transition-colors py-1 px-2 rounded-lg"
+                >
+                    Borrar historial
+                </button>
+            </div>
+            <ul id="historyList" class="space-y-2 max-h-40 overflow-y-auto pr-1">
+                <!-- Los elementos recientes se insertan dinámicamente -->
+            </ul>
+        </section>
+    </main>
+
+    <!-- Notificación flotante (Toast) -->
+    <div 
+        id="toast" 
+        role="status" 
+        aria-live="polite"
+        class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-800 border border-slate-700 text-white text-sm font-medium px-4 py-2.5 rounded-2xl shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2 z-50"
+    >
+        Mensaje
+    </div>
+
+    <script>
+        /**
+         * Lógica principal para extraer el ID numérico de TikTok,
+         * construir el enlace de perfil y gestionar el historial local.
+         */
+        (function () {
+            const BASE_URL = 'https://www.tiktok.com/share/user/';
+            const HISTORY_KEY = 'tiktok_id_redirect_history';
+            const MAX_HISTORY = 5;
+
+            // Referencias a elementos del DOM
+            const form = document.getElementById('redirectForm');
+            const idInput = document.getElementById('idInput');
+            const clearBtn = document.getElementById('clearBtn');
+            const exampleBtn = document.getElementById('exampleBtn');
+            const statusText = document.getElementById('statusText');
+            const previewBox = document.getElementById('previewBox');
+            const generatedUrlText = document.getElementById('generatedUrlText');
+            const openBtn = document.getElementById('openBtn');
+            const copyBtn = document.getElementById('copyBtn');
+            const historySection = document.getElementById('historySection');
+            const historyList = document.getElementById('historyList');
+            const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+            const toast = document.getElementById('toast');
+
+            let currentValidId = '';
+            let toastTimer = null;
+
+            /**
+             * Extrae el ID numérico a partir de un texto como "ID 7616932988597339137"
+             * o cualquier cadena que contenga el número.
+             * @param {string} rawText
+             * @returns {string} El ID numérico extraído o cadena vacía.
+             */
+            function extractTikTokId(rawText) {
+                if (!rawText) return '';
+                // Busca secuencias de dígitos (toma la más larga si hubiera más de una)
+                const matches = rawText.match(/\d+/g);
+                if (!matches) return '';
+                return matches.reduce((longest, current) => current.length > longest.length ? current : longest, '');
+            }
+
+            /**
+             * Muestra una notificación temporal en pantalla.
+             * @param {string} message
+             */
+            function showToast(message) {
+                toast.textContent = message;
+                toast.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+                toast.classList.add('opacity-100', 'translate-y-0');
+
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => {
+                    toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+                    toast.classList.remove('opacity-100', 'translate-y-0');
+                }, 2500);
+            }
+
+            /**
+             * Actualiza la interfaz según el contenido actual del campo de texto.
+             */
+            function updateUI() {
+                const rawValue = idInput.value.trim();
+                clearBtn.classList.toggle('hidden', rawValue.length === 0);
+
+                const extractedId = extractTikTokId(rawValue);
+
+                if (extractedId.length >= 5) {
+                    currentValidId = extractedId;
+                    const fullUrl = BASE_URL + currentValidId;
+
+                    generatedUrlText.textContent = fullUrl;
+                    previewBox.classList.remove('hidden');
+                    openBtn.disabled = false;
+                    copyBtn.disabled = false;
+
+                    statusText.textContent = `ID detectado correctamente: ${currentValidId}`;
+                    statusText.className = 'text-xs text-emerald-400 mt-2 min-h-[1rem]';
+                } else {
+                    currentValidId = '';
+                    previewBox.classList.add('hidden');
+                    openBtn.disabled = true;
+                    copyBtn.disabled = true;
+
+                    if (rawValue.length > 0) {
+                        statusText.textContent = 'No se detectó un ID numérico válido. Ejemplo: ID 7616932988597339137';
+                        statusText.className = 'text-xs text-amber-400 mt-2 min-h-[1rem]';
+                    } else {
+                        statusText.textContent = 'Se extraerán automáticamente los números del ID.';
+                        statusText.className = 'text-xs text-slate-400 mt-2 min-h-[1rem]';
+                    }
+                }
+            }
+
+            /**
+             * Obtiene el historial guardado en localStorage de forma segura.
+             * @returns {string[]}
+             */
+            function getHistory() {
+                try {
+                    const saved = localStorage.getItem(HISTORY_KEY);
+                    return saved ? JSON.parse(saved) : [];
+                } catch (err) {
+                    return [];
+                }
+            }
+
+            /**
+             * Guarda un ID en el historial reciente.
+             * @param {string} id
+             */
+            function saveToHistory(id) {
+                try {
+                    let items = getHistory().filter(item => item !== id);
+                    items.unshift(id);
+                    items = items.slice(0, MAX_HISTORY);
+                    localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+                    renderHistory();
+                } catch (err) {
+                    // Ignorar si localStorage está restringido
+                }
+            }
+
+            /**
+             * Renderiza la lista de IDs recientes.
+             */
+            function renderHistory() {
+                const items = getHistory();
+                if (items.length === 0) {
+                    historySection.classList.add('hidden');
+                    return;
+                }
+
+                historySection.classList.remove('hidden');
+                historyList.innerHTML = '';
+
+                items.forEach(id => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2 text-sm';
+
+                    const labelBtn = document.createElement('button');
+                    labelBtn.type = 'button';
+                    labelBtn.className = 'text-left text-slate-300 hover:text-white font-mono text-xs truncate flex-1 mr-2 py-1';
+                    labelBtn.textContent = `ID ${id}`;
+                    labelBtn.addEventListener('click', () => {
+                        idInput.value = `ID ${id}`;
+                        updateUI();
+                    });
+
+                    const goLink = document.createElement('a');
+                    goLink.href = BASE_URL + id;
+                    goLink.target = '_blank';
+                    goLink.rel = 'noopener noreferrer';
+                    goLink.className = 'text-xs font-medium text-tiktokCyan hover:text-cyan-300 bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 rounded-lg transition-colors shrink-0';
+                    goLink.textContent = 'Abrir';
+
+                    li.appendChild(labelBtn);
+                    li.appendChild(goLink);
+                    historyList.appendChild(li);
+                });
+            }
+
+            /**
+             * Copia un texto al portapapeles de manera compatible con iframes.
+             * @param {string} text
+             */
+            function copyToClipboard(text) {
+                const tempInput = document.createElement('textarea');
+                tempInput.value = text;
+                tempInput.setAttribute('readonly', '');
+                tempInput.style.position = 'absolute';
+                tempInput.style.left = '-9999px';
+                document.body.appendChild(tempInput);
+                tempInput.select();
+
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        showToast('Enlace copiado al portapapeles');
+                    } else {
+                        showToast('No se pudo copiar el enlace');
+                    }
+                } catch (err) {
+                    showToast('Error al copiar el enlace');
+                }
+
+                document.body.removeChild(tempInput);
+            }
+
+            // Eventos del formulario e inputs
+            idInput.addEventListener('input', updateUI);
+
+            clearBtn.addEventListener('click', () => {
+                idInput.value = '';
+                updateUI();
+                idInput.focus();
+            });
+
+            exampleBtn.addEventListener('click', () => {
+                idInput.value = 'ID 7616932988597339137';
+                updateUI();
+            });
+
+            form.addEventListener('submit', (event) => {
+                event.preventDefault();
+                if (!currentValidId) return;
+
+                const targetUrl = BASE_URL + currentValidId;
+                saveToHistory(currentValidId);
+                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                showToast('Abriendo perfil de TikTok...');
+            });
+
+            copyBtn.addEventListener('click', () => {
+                if (!currentValidId) return;
+                const targetUrl = BASE_URL + currentValidId;
+                saveToHistory(currentValidId);
+                copyToClipboard(targetUrl);
+            });
+
+            clearHistoryBtn.addEventListener('click', () => {
+                try {
+                    localStorage.removeItem(HISTORY_KEY);
+                } catch (err) {
+                    // Ignorar errores de almacenamiento
+                }
+                renderHistory();
+                showToast('Historial borrado');
+            });
+
+            // Inicializar vista al cargar la página
+            renderHistory();
+            updateUI();
+        })();
+    </script>
+</body>
+</html>
+
+```
