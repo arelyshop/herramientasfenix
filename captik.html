@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickCut Studio — Recortador Rápido de Video MP4 & MOV</title>
+  
+  <!-- Tailwind CSS vía CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: {
+              950: '#09090b',
+              900: '#121215',
+              850: '#18181c',
+              800: '#202026',
+              700: '#2e2e36',
+            },
+            accent: {
+              500: '#6366f1',
+              600: '#4f46e5',
+              400: '#818cf8',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos personalizados para controles táctiles y línea de tiempo */
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    /* Personalización de scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121215;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e2e36;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Manijas de Crop Box */
+    .crop-handle {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      background-color: #ffffff;
+      border: 2.5px solid #6366f1;
+      border-radius: 3px;
+      z-index: 30;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+      transition: transform 0.1s ease;
+    }
+    .crop-handle:hover, .crop-handle:active {
+      transform: scale(1.25);
+      background-color: #6366f1;
+      border-color: #ffffff;
+    }
+
+    /* Efecto de patrón sutil en el área de video */
+    .checkerboard-bg {
+      background-color: #0d0d10;
+      background-image: radial-gradient(#1f1f26 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    /* Animación suave para el dropzone */
+    @keyframes pulseBorder {
+      0%, 100% { border-color: rgba(99, 102, 241, 0.5); }
+      50% { border-color: rgba(129, 140, 248, 1); }
+    }
+    .drag-active {
+      animation: pulseBorder 1.5s infinite;
+      background-color: rgba(99, 102, 241, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- BARRA SUPERIOR / HEADER -->
+  <header class="border-b border-zinc-800/80 bg-surface-900/90 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Logo & Título -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
+            QuickCut Studio
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              100% Local · Privado
+            </span>
+          </h1>
+        </div>
+      </div>
+
+      <!-- Indicador de Motor y Acciones Rápidas -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Estado del motor FFmpeg / Nativo -->
+        <div id="engine-badge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-800 border border-zinc-800 text-xs text-zinc-400" title="Motor de procesamiento local en el navegador">
+          <span id="engine-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="engine-label" class="hidden md:inline font-medium">Iniciando motor...</span>
+          <span id="engine-label-short" class="md:hidden font-medium">Motor...</span>
+        </div>
+
+        <!-- Botón Cambiar Video (visible cuando hay video cargado) -->
+        <button id="btn-change-video" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-zinc-200 text-xs font-medium border border-zinc-700/80 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>Abrir otro video</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONTENEDOR DE NOTIFICACIONES (TOASTS - Sin alert()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 sm:py-6">
+
+    <!-- PANTALLA 1: ZONA DRAG & DROP INICIAL -->
+    <section id="dropzone-section" class="flex-1 flex flex-col items-center justify-center my-auto py-8">
+      <div id="drop-area" class="w-full max-w-2xl rounded-2xl border-2 border-dashed border-zinc-700/90 bg-surface-900/70 hover:bg-surface-900 hover:border-indigo-500/70 transition-all duration-200 p-8 sm:p-14 text-center cursor-pointer group shadow-2xl">
+        <input type="file" id="file-input" accept="video/mp4,video/quicktime,.mp4,.mov,video/*" class="hidden" />
+        
+        <div class="w-16 h-16 mx-auto mb-5 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center group-hover:scale-105 group-hover:bg-indigo-500/20 transition-all">
+          <svg class="w-8 h-8 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+
+        <h2 class="text-xl sm:text-2xl font-bold text-white mb-2">
+          Arrastra y suelta tu video aquí
+        </h2>
+        <p class="text-sm text-zinc-400 max-w-md mx-auto mb-6 leading-relaxed">
+          Soporta archivos <span class="text-zinc-200 font-semibold">.MP4</span> y <span class="text-zinc-200 font-semibold">.MOV</span>. Todo se procesa directamente en tu dispositivo sin subir archivos a ningún servidor.
+        </p>
+
+        <div class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 transition">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span>Seleccionar archivo de video</span>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-zinc-800/80 grid grid-cols-3 gap-3 text-xs text-zinc-500">
+          <div class="flex flex-col items-center gap-1">
+            <span class="text-zinc-300 font-medium">⚡ Corte Instantáneo</span>
+            <span>Sin perder calidad</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="text-zinc-300 font-medium">📐 Encuadre (Crop)</span>
+            <span>16:9, 9:16, 1:1 o Libre</span>
+          </div>
+          <div class="flex flex-col items-center gap-1">
+            <span class="text-zinc-300 font-medium">🔒 100% Privado</span>
+            <span>Cero subidas a la nube</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANTALLA 2: ESPACIO DE TRABAJO DEL EDITOR -->
+    <section id="editor-section" class="hidden flex-col gap-4 sm:gap-5">
+      
+      <!-- Barra superior de info de archivo y herramienta de Crop -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-surface-900 border border-zinc-800/90 rounded-xl px-4 py-2.5">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="px-2 py-1 rounded bg-indigo-500/15 text-indigo-300 font-mono text-xs font-semibold uppercase" id="file-ext-badge">MP4</div>
+          <div class="truncate">
+            <p id="file-name-display" class="text-sm font-medium text-zinc-100 truncate max-w-[200px] sm:max-w-md">video.mp4</p>
+            <p id="file-meta-display" class="text-xs text-zinc-400 font-mono">1920×1080 · 00:00.00 · 0 MB</p>
+          </div>
+        </div>
+
+        <!-- Interruptor Activar Recorte Visual (Crop) -->
+        <div class="flex items-center gap-3">
+          <label for="toggle-crop" class="flex items-center gap-2.5 cursor-pointer select-none bg-surface-800 hover:bg-surface-700/80 border border-zinc-700/80 px-3 py-1.5 rounded-lg transition">
+            <svg class="w-4 h-4 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 3v14a2 2 0 002 2h14M17 21V7a2 2 0 00-2-2H1" />
+            </svg>
+            <span class="text-xs font-medium text-zinc-200">Recortar área (Crop)</span>
+            <div class="relative inline-flex items-center">
+              <input type="checkbox" id="toggle-crop" class="sr-only peer">
+              <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-zinc-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Barra de Presets de Crop (visible solo si Crop está activo) -->
+      <div id="crop-toolbar" class="hidden flex-wrap items-center justify-between gap-3 bg-indigo-950/30 border border-indigo-500/30 rounded-xl px-4 py-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs font-semibold text-indigo-300 mr-1">Proporción:</span>
+          <button data-aspect="free" class="crop-aspect-btn active px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white transition cursor-pointer">Libre</button>
+          <button data-aspect="1.7777777778" class="crop-aspect-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-800 text-zinc-300 hover:bg-surface-700 transition cursor-pointer">16:9</button>
+          <button data-aspect="0.5625" class="crop-aspect-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-800 text-zinc-300 hover:bg-surface-700 transition cursor-pointer">9:16 (Vertical)</button>
+          <button data-aspect="1" class="crop-aspect-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-800 text-zinc-300 hover:bg-surface-700 transition cursor-pointer">1:1 (Cuadrado)</button>
+          <button data-aspect="0.8" class="crop-aspect-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-surface-800 text-zinc-300 hover:bg-surface-700 transition cursor-pointer">4:5</button>
+        </div>
+        <div class="flex items-center gap-3 text-xs font-mono text-indigo-200">
+          <span id="crop-dimensions-label">Área: 1920 × 1080 px</span>
+          <button id="btn-reset-crop" class="text-indigo-400 hover:text-indigo-300 underline font-sans cursor-pointer">Restablecer</button>
+        </div>
+      </div>
+
+      <!-- VISOR DE VIDEO + OVERLAY DE CROP -->
+      <div class="relative checkerboard-bg rounded-2xl border border-zinc-800 overflow-hidden flex items-center justify-center min-h-[260px] sm:min-h-[380px] max-h-[62vh] shadow-inner">
+        <!-- Contenedor ajustado exactamente al tamaño renderizado del video -->
+        <div id="video-wrapper" class="relative inline-flex items-center justify-center max-w-full max-h-[62vh]">
+          <video id="video-player" class="max-w-full max-h-[62vh] block rounded-sm" playsinline preload="metadata"></video>
+          
+          <!-- Overlay interactivo para Crop -->
+          <div id="crop-overlay" class="hidden absolute inset-0 z-20 overflow-hidden">
+            <!-- Máscara oscura exterior dibujada vía box-shadow gigante en el crop-box -->
+            <div id="crop-box" class="absolute border-2 border-white cursor-move" style="box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.68); left: 10%; top: 10%; width: 80%; height: 80%;">
+              <!-- Cuadrícula regla de tercios -->
+              <div class="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-b border-white/25"></div>
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-r border-b border-white/25"></div>
+                <div class="border-b border-white/25"></div>
+                <div class="border-r border-white/25"></div>
+                <div class="border-r border-white/25"></div>
+                <div></div>
+              </div>
+
+              <!-- 4 Manijas de esquina para redimensionar -->
+              <div data-handle="nw" class="crop-handle -top-2 -left-2 cursor-nwse-resize"></div>
+              <div data-handle="ne" class="crop-handle -top-2 -right-2 cursor-nesw-resize"></div>
+              <div data-handle="sw" class="crop-handle -bottom-2 -left-2 cursor-nesw-resize"></div>
+              <div data-handle="se" class="crop-handle -bottom-2 -right-2 cursor-nwse-resize"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CONTROLES DE REPRODUCCIÓN Y LÍNEA DE TIEMPO -->
+      <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 flex flex-col gap-4 shadow-xl">
+        
+        <!-- Fila 1: Controles de reproducción y tiempo actual -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <!-- Play / Pausa -->
+            <button id="btn-play-pause" class="w-10 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shadow-md shadow-indigo-600/20 transition cursor-pointer" title="Reproducir / Pausar (Espacio)">
+              <svg id="icon-play" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+              <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+              </svg>
+            </button>
+
+            <!-- Ir al Inicio del corte -->
+            <button id="btn-jump-start" class="px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-zinc-200 text-xs font-medium border border-zinc-700/70 flex items-center gap-1.5 transition cursor-pointer" title="Ir al inicio de selección">
+              <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+              </svg>
+              <span class="hidden sm:inline">Inicio</span>
+            </button>
+
+            <!-- Ir al Fin del corte -->
+            <button id="btn-jump-end" class="px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-zinc-200 text-xs font-medium border border-zinc-700/70 flex items-center gap-1.5 transition cursor-pointer" title="Ir al final de selección">
+              <span class="hidden sm:inline">Fin</span>
+              <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+              </svg>
+            </button>
+
+            <!-- Bucle en selección -->
+            <button id="btn-loop" class="px-3 py-2 rounded-xl bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer" title="Reproducir en bucle dentro del rango seleccionado">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span class="hidden sm:inline">Bucle activo</span>
+            </button>
+          </div>
+
+          <!-- Lectura digital de tiempo actual y duración seleccionada -->
+          <div class="flex items-center gap-3 bg-surface-950 px-3.5 py-2 rounded-xl border border-zinc-800/80 font-mono text-xs sm:text-sm">
+            <div>
+              <span class="text-zinc-500 mr-1">Actual:</span>
+              <span id="current-time-display" class="text-white font-semibold">00:00.00</span>
+            </div>
+            <span class="text-zinc-700">|</span>
+            <div>
+              <span class="text-zinc-500 mr-1">Selección:</span>
+              <span id="selection-duration-display" class="text-emerald-400 font-semibold">00:00.00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila 2: LÍNEA DE TIEMPO INTERACTIVA CON MANIJAS DE INICIO Y FIN -->
+        <div class="pt-2 pb-1">
+          <div id="timeline-track" class="relative h-12 bg-surface-950 rounded-xl border border-zinc-800 cursor-pointer touch-none select-none overflow-visible">
+            <!-- Marcas visuales decorativas de regla -->
+            <div class="absolute inset-x-2 top-1.5 h-2 flex justify-between opacity-25 pointer-events-none">
+              <span class="w-px h-full bg-zinc-400"></span><span class="w-px h-1.5 bg-zinc-500"></span><span class="w-px h-1.5 bg-zinc-500"></span><span class="w-px h-1.5 bg-zinc-500"></span>
+              <span class="w-px h-full bg-zinc-400"></span><span class="w-px h-1.5 bg-zinc-500"></span><span class="w-px h-1.5 bg-zinc-500"></span><span class="w-px h-1.5 bg-zinc-500"></span>
+              <span class="w-px h-full bg-zinc-400"></span><span class="w-px h-1.5 bg-zinc-500"></span><span class="w-px h-1.5 bg-zinc-500"></span><span class="w-px h-1.5 bg-zinc-500"></span>
+              <span class="w-px h-full bg-zinc-400"></span>
+            </div>
+
+            <!-- Zona descartada izquierda -->
+            <div id="timeline-dim-left" class="absolute top-0 bottom-0 left-0 bg-black/60 rounded-l-xl pointer-events-none" style="width: 0%;"></div>
+            
+            <!-- Zona descartada derecha -->
+            <div id="timeline-dim-right" class="absolute top-0 bottom-0 right-0 bg-black/60 rounded-r-xl pointer-events-none" style="width: 0%;"></div>
+
+            <!-- Rango activo seleccionado -->
+            <div id="timeline-selected-range" class="absolute top-0 bottom-0 bg-indigo-500/20 border-y-2 border-indigo-500 pointer-events-none" style="left: 0%; width: 100%;"></div>
+
+            <!-- Cabezal de reproducción (Playhead) -->
+            <div id="timeline-playhead" class="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)] z-20 pointer-events-none" style="left: 0%;">
+              <div class="w-3 h-3 -ml-[5px] -mt-1 rounded-full bg-white shadow"></div>
+            </div>
+
+            <!-- Manija de INICIO (Trim Start) -->
+            <div id="handle-start" class="absolute top-0 bottom-0 w-4 -ml-2 bg-indigo-500 hover:bg-indigo-400 rounded-l-md cursor-ew-resize z-30 flex items-center justify-center shadow-lg transition-colors" style="left: 0%;" title="Arrastra para ajustar el inicio">
+              <div class="w-0.5 h-5 bg-white/90 rounded-full"></div>
+            </div>
+
+            <!-- Manija de FIN (Trim End) -->
+            <div id="handle-end" class="absolute top-0 bottom-0 w-4 -ml-2 bg-indigo-500 hover:bg-indigo-400 rounded-r-md cursor-ew-resize z-30 flex items-center justify-center shadow-lg transition-colors" style="left: 100%;" title="Arrastra para ajustar el final">
+              <div class="w-0.5 h-5 bg-white/90 rounded-full"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fila 3: Controles precisos de tiempo (mm:ss.ms) + Fijar aquí -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <!-- Control Inicio -->
+          <div class="flex items-center justify-between gap-2 bg-surface-850 border border-zinc-800 rounded-xl p-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Inicio:</span>
+              <input type="text" id="input-start-time" value="00:00.00" class="w-24 px-2.5 py-1.5 rounded-lg bg-surface-950 border border-zinc-700 focus:border-indigo-500 focus:outline-none font-mono text-xs sm:text-sm text-white text-center" />
+            </div>
+            <button id="btn-set-start-now" class="px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-indigo-600/20 hover:text-indigo-300 hover:border-indigo-500/40 text-zinc-300 border border-zinc-700 text-xs font-medium transition cursor-pointer">
+              Fijar Inicio aquí
+            </button>
+          </div>
+
+          <!-- Control Fin -->
+          <div class="flex items-center justify-between gap-2 bg-surface-850 border border-zinc-800 rounded-xl p-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Fin:</span>
+              <input type="text" id="input-end-time" value="00:00.00" class="w-24 px-2.5 py-1.5 rounded-lg bg-surface-950 border border-zinc-700 focus:border-indigo-500 focus:outline-none font-mono text-xs sm:text-sm text-white text-center" />
+            </div>
+            <button id="btn-set-end-now" class="px-3 py-1.5 rounded-lg bg-surface-800 hover:bg-indigo-600/20 hover:text-indigo-300 hover:border-indigo-500/40 text-zinc-300 border border-zinc-700 text-xs font-medium transition cursor-pointer">
+              Fijar Fin aquí
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL DE EXPORTACIÓN RÁPIDA -->
+      <div class="bg-surface-900 border border-zinc-800/90 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 shadow-xl">
+        
+        <!-- Selector de Modo de Exportación -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+          <div class="flex-1">
+            <label for="export-mode" class="block text-xs font-semibold text-zinc-400 mb-1.5">Modo de Exportación</label>
+            <select id="export-mode" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-700 focus:border-indigo-500 focus:outline-none text-sm text-white font-medium cursor-pointer">
+              <option value="fast">⚡ Corte Rápido (Sin recodificar - Copia directa instantánea)</option>
+              <option value="encode">🎞️ Exportar con Crop / Recodificado (Compatible universal)</option>
+            </select>
+          </div>
+
+          <div class="sm:w-44">
+            <label for="export-format" class="block text-xs font-semibold text-zinc-400 mb-1.5">Formato de Salida</label>
+            <select id="export-format" class="w-full px-3.5 py-2.5 rounded-xl bg-surface-950 border border-zinc-700 focus:border-indigo-500 focus:outline-none text-sm text-white font-medium cursor-pointer">
+              <option value="mp4">MP4 (H.264 / AAC)</option>
+              <option value="webm">WebM (Alta velocidad)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Botón Principal Exportar y Progreso -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 lg:justify-end">
+          <button id="btn-export" class="px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span id="btn-export-text">Exportar Video Recortado</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- BARRA DE PROGRESO DURANTE EXPORTACIÓN -->
+      <div id="export-progress-card" class="hidden bg-surface-900 border border-indigo-500/40 rounded-2xl p-4 sm:p-5 flex flex-col gap-3 shadow-2xl">
+        <div class="flex items-center justify-between text-xs sm:text-sm">
+          <div class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 text-indigo-400 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span id="export-status-text" class="font-semibold text-white">Procesando fragmento de video...</span>
+          </div>
+          <span id="export-percent-text" class="font-mono font-bold text-indigo-400">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-surface-950 rounded-full overflow-hidden border border-zinc-800">
+          <div id="export-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-150 rounded-full" style="width: 0%"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-zinc-400">
+          <span id="export-engine-note">Procesando localmente sin subir datos...</span>
+          <button id="btn-cancel-export" class="text-rose-400 hover:text-rose-300 font-medium underline cursor-pointer">Cancelar</button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- LÓGICA DE LA APLICACIÓN (FFmpeg.wasm Single-Thread + Fallback Nativo Canvas/MediaRecorder) -->
+  <script type="module">
+    /**
+     * QuickCut Studio - Lógica Principal
+     * Arquitectura híbrida:
+     * 1. Intenta cargar @ffmpeg/ffmpeg v0.12.10 + @ffmpeg/core v0.12.6 (single-thread, sin SharedArrayBuffer)
+     *    para permitir corte lossless (-c copy) instantáneo y recodificación H.264/MP4 con crop exacto.
+     * 2. Si el entorno sandbox/iframe bloquea Workers externos o CDNs, activa automáticamente
+     *    el Motor Nativo de Alta Velocidad (HTML5 Video + Canvas + WebAudio + MediaRecorder)
+     *    para garantizar exportación funcional con audio sincronizado y crop en cualquier navegador.
+     */
+
+    // =========================================================================
+    // ESTADO GLOBAL DE LA APLICACIÓN
+    // =========================================================================
+    const state = {
+      file: null,
+      fileUrl: null,
+      duration: 0,
+      videoWidth: 0,
+      videoHeight: 0,
+      startTime: 0,
+      endTime: 0,
+      isLooping: true,
+      isCropEnabled: false,
+      cropAspect: 'free', // 'free' o número (ej: 1.7777)
+      // Coordenadas normalizadas del crop (0.0 a 1.0)
+      crop: {
+        x: 0.1,
+        y: 0.1,
+        w: 0.8,
+        h: 0.8
+      },
+      // Estado del motor FFmpeg
+      ffmpeg: null,
+      ffmpegReady: false,
+      ffmpegLoading: false,
+      engineType: 'loading', // 'ffmpeg' | 'native' | 'loading'
+      isExporting: false,
+      cancelRequested: false
+    };
+
+    // =========================================================================
+    // REFERENCIAS DEL DOM
+    // =========================================================================
+    const dom = {
+      dropzoneSection: document.getElementById('dropzone-section'),
+      editorSection: document.getElementById('editor-section'),
+      dropArea: document.getElementById('drop-area'),
+      fileInput: document.getElementById('file-input'),
+      btnChangeVideo: document.getElementById('btn-change-video'),
+      
+      engineDot: document.getElementById('engine-dot'),
+      engineLabel: document.getElementById('engine-label'),
+      engineLabelShort: document.getElementById('engine-label-short'),
+      
+      fileExtBadge: document.getElementById('file-ext-badge'),
+      fileNameDisplay: document.getElementById('file-name-display'),
+      fileMetaDisplay: document.getElementById('file-meta-display'),
+      
+      videoWrapper: document.getElementById('video-wrapper'),
+      videoPlayer: document.getElementById('video-player'),
+      
+      toggleCrop: document.getElementById('toggle-crop'),
+      cropToolbar: document.getElementById('crop-toolbar'),
+      cropOverlay: document.getElementById('crop-overlay'),
+      cropBox: document.getElementById('crop-box'),
+      cropDimensionsLabel: document.getElementById('crop-dimensions-label'),
+      btnResetCrop: document.getElementById('btn-reset-crop'),
+      cropAspectBtns: document.querySelectorAll('.crop-aspect-btn'),
+      
+      btnPlayPause: document.getElementById('btn-play-pause'),
+      iconPlay: document.getElementById('icon-play'),
+      iconPause: document.getElementById('icon-pause'),
+      btnJumpStart: document.getElementById('btn-jump-start'),
+      btnJumpEnd: document.getElementById('btn-jump-end'),
+      btnLoop: document.getElementById('btn-loop'),
+      
+      currentTimeDisplay: document.getElementById('current-time-display'),
+      selectionDurationDisplay: document.getElementById('selection-duration-display'),
+      
+      timelineTrack: document.getElementById('timeline-track'),
+      timelineDimLeft: document.getElementById('timeline-dim-left'),
+      timelineDimRight: document.getElementById('timeline-dim-right'),
+      timelineSelectedRange: document.getElementById('timeline-selected-range'),
+      timelinePlayhead: document.getElementById('timeline-playhead'),
+      handleStart: document.getElementById('handle-start'),
+      handleEnd: document.getElementById('handle-end'),
+      
+      inputStartTime: document.getElementById('input-start-time'),
+      inputEndTime: document.getElementById('input-end-time'),
+      btnSetStartNow: document.getElementById('btn-set-start-now'),
+      btnSetEndNow: document.getElementById('btn-set-end-now'),
+      
+      exportMode: document.getElementById('export-mode'),
+      exportFormat: document.getElementById('export-format'),
+      btnExport: document.getElementById('btn-export'),
+      btnExportText: document.getElementById('btn-export-text'),
+      
+      exportProgressCard: document.getElementById('export-progress-card'),
+      exportStatusText: document.getElementById('export-status-text'),
+      exportPercentText: document.getElementById('export-percent-text'),
+      exportProgressBar: document.getElementById('export-progress-bar'),
+      exportEngineNote: document.getElementById('export-engine-note'),
+      btnCancelExport: document.getElementById('btn-cancel-export'),
+      
+      toastContainer: document.getElementById('toast-container')
+    };
+
+    // =========================================================================
+    // UTILIDADES DE NOTIFICACIÓN (TOASTS) Y FORMATO DE TIEMPO
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-surface-800 border-zinc-700 text-zinc-100',
+        success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+        warning: 'bg-amber-950/90 border-amber-500/40 text-amber-200',
+        error: 'bg-rose-950/90 border-rose-500/40 text-rose-200'
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center justify-between gap-3 backdrop-blur-md transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      
+      dom.toastContainer.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    // Formatea segundos a mm:ss.ms (ej: 01:24.50)
+    function formatTime(seconds) {
+      if (!isFinite(seconds) || seconds < 0) seconds = 0;
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      const ms = Math.floor((seconds % 1) * 100);
+      return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+    }
+
+    // Parsea texto mm:ss.ms o hh:mm:ss.ms a segundos
+    function parseTime(str) {
+      if (!str) return NaN;
+      const clean = str.trim();
+      const parts = clean.split(':');
+      if (parts.length === 1) {
+        return parseFloat(parts[0]);
+      } else if (parts.length === 2) {
+        const mins = parseInt(parts[0], 10);
+        const secs = parseFloat(parts[1]);
+        if (isNaN(mins) || isNaN(secs)) return NaN;
+        return mins * 60 + secs;
+      } else if (parts.length === 3) {
+        const hrs = parseInt(parts[0], 10);
+        const mins = parseInt(parts[1], 10);
+        const secs = parseFloat(parts[2]);
+        if (isNaN(hrs) || isNaN(mins) || isNaN(secs)) return NaN;
+        return hrs * 3600 + mins * 60 + secs;
+      }
+      return NaN;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    // =========================================================================
+    // INICIALIZACIÓN DEL MOTOR FFMPEG.WASM SINGLE-THREAD (CON FALLBACK NATIVO)
+    // =========================================================================
+    async function initEngine() {
+      state.ffmpegLoading = true;
+      updateEngineBadge('loading', 'Cargando FFmpeg WASM...', 'Cargando...');
+
+      try {
+        // Importación dinámica desde jsDelivr ESM (sin requerir SharedArrayBuffer)
+        const [{ FFmpeg }, { toBlobURL }] = await Promise.all([
+          import('https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
+          import('https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js')
+        ]);
+
+        const ffmpeg = new FFmpeg();
+        const baseURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
+
+        // Descargamos core y wasm como Blob URLs para evitar restricciones de Worker cross-origin
+        const coreURL = await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript');
+        const wasmURL = await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm');
+
+        // Timeout de seguridad de 12 segundos por si el sandbox bloquea wasm/workers
+        const loadPromise = ffmpeg.load({ coreURL, wasmURL });
+        const timeoutPromise = new Promise((_, reject) => 
+          setTimeout(() => reject(new Error('Tiempo de espera agotado para FFmpeg')), 12000)
+        );
+
+        await Promise.race([loadPromise, timeoutPromise]);
+
+        state.ffmpeg = ffmpeg;
+        state.ffmpegReady = true;
+        state.engineType = 'ffmpeg';
+        updateEngineBadge('ffmpeg', 'Motor FFmpeg Listo (Corte sin pérdida)', 'FFmpeg Listo');
+      } catch (err) {
+        console.warn('FFmpeg.wasm no disponible en este entorno, activando motor nativo rápido:', err);
+        state.ffmpegReady = false;
+        state.engineType = 'native';
+        updateEngineBadge('native', 'Motor Nativo Rápido Activo', 'Motor Nativo');
+        
+        // Ajustar opciones de exportación al motor nativo
+        dom.exportMode.value = 'encode';
+        dom.exportFormat.value = MediaRecorder.isTypeSupported('video/mp4') ? 'mp4' : 'webm';
+      } finally {
+        state.ffmpegLoading = false;
+      }
+    }
+
+    function updateEngineBadge(status, fullText, shortText) {
+      dom.engineLabel.textContent = fullText;
+      dom.engineLabelShort.textContent = shortText;
+      dom.engineDot.classList.remove('bg-amber-400', 'bg-emerald-400', 'bg-sky-400', 'animate-pulse');
+      
+      if (status === 'loading') {
+        dom.engineDot.classList.add('bg-amber-400', 'animate-pulse');
+      } else if (status === 'ffmpeg') {
+        dom.engineDot.classList.add('bg-emerald-400');
+      } else {
+        dom.engineDot.classList.add('bg-sky-400');
+      }
+    }
+
+    // Iniciar carga de motor en segundo plano apenas abre la página
+    initEngine();
+
+    // =========================================================================
+    // CARGA DE ARCHIVO DE VIDEO (DRAG & DROP Y SELECTOR)
+    // =========================================================================
+    dom.dropArea.addEventListener('click', () => dom.fileInput.click());
+    dom.btnChangeVideo.addEventListener('click', () => dom.fileInput.click());
+
+    dom.fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadVideoFile(e.target.files[0]);
+      }
+    });
+
+    ['dragenter', 'dragover'].forEach(evtName => {
+      dom.dropArea.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dom.dropArea.classList.add('drag-active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evtName => {
+      dom.dropArea.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dom.dropArea.classList.remove('drag-active');
+      });
+    });
+
+    dom.dropArea.addEventListener('drop', (e) => {
+      const files = e.dataTransfer?.files;
+      if (files && files[0]) {
+        loadVideoFile(files[0]);
+      }
+    });
+
+    // Permitir arrastrar un nuevo video incluso cuando el editor ya está abierto
+    document.body.addEventListener('dragover', (e) => e.preventDefault());
+    document.body.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer?.files && e.dataTransfer.files[0] && !state.isExporting) {
+        loadVideoFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    function loadVideoFile(file) {
+      const validTypes = ['video/mp4', 'video/quicktime', 'video/x-m4v', 'video/webm'];
+      const ext = file.name.split('.').pop().toLowerCase();
+      
+      if (!validTypes.includes(file.type) && !['mp4', 'mov', 'm4v'].includes(ext)) {
+        showToast('Por favor selecciona un archivo de video válido (.mp4 o .mov).', 'error');
+        return;
+      }
+
+      if (state.fileUrl) {
+        URL.revokeObjectURL(state.fileUrl);
+      }
+
+      state.file = file;
+      state.fileUrl = URL.createObjectURL(file);
+
+      // Actualizar info visual del archivo
+      dom.fileExtBadge.textContent = ext.toUpperCase();
+      dom.fileNameDisplay.textContent = file.name;
+      dom.fileMetaDisplay.textContent = `Cargando metadatos · ${formatBytes(file.size)}`;
+
+      dom.videoPlayer.src = state.fileUrl;
+      dom.videoPlayer.load();
+
+      dom.videoPlayer.onloadedmetadata = () => {
+        state.duration = dom.videoPlayer.duration;
+        state.videoWidth = dom.videoPlayer.videoWidth || 1280;
+        state.videoHeight = dom.videoPlayer.videoHeight || 720;
+        state.startTime = 0;
+        state.endTime = state.duration;
+
+        dom.fileMetaDisplay.textContent = `${state.videoWidth}×${state.videoHeight} · ${formatTime(state.duration)} · ${formatBytes(file.size)}`;
+
+        // Resetear crop box al cargar nuevo video
+        state.crop = { x: 0.1, y: 0.1, w: 0.8, h: 0.8 };
+        updateCropUI();
+
+        // Mostrar editor y ocultar dropzone
+        dom.dropzoneSection.classList.add('hidden');
+        dom.editorSection.classList.remove('hidden');
+        dom.editorSection.classList.add('flex');
+        dom.btnChangeVideo.classList.remove('hidden');
+        dom.btnChangeVideo.classList.add('flex');
+
+        updateTimelineUI();
+        showToast('Video cargado correctamente.', 'success');
+      };
+
+      dom.videoPlayer.onerror = () => {
+        showToast('No se pudo reproducir este archivo de video en el navegador.', 'error');
+      };
+    }
+
+    // =========================================================================
+    // CONTROLES DEL REPRODUCTOR Y LÍNEA DE TIEMPO INTERACTIVA
+    // =========================================================================
+    function togglePlayPause() {
+      if (dom.videoPlayer.paused) {
+        // Si está al final del rango, volver al inicio de la selección
+        if (dom.videoPlayer.currentTime >= state.endTime - 0.05 || dom.videoPlayer.currentTime < state.startTime) {
+          dom.videoPlayer.currentTime = state.startTime;
+        }
+        dom.videoPlayer.play();
+      } else {
+        dom.videoPlayer.pause();
+      }
+    }
+
+    dom.btnPlayPause.addEventListener('click', togglePlayPause);
+    dom.videoPlayer.addEventListener('click', () => {
+      if (!state.isCropEnabled) togglePlayPause();
+    });
+
+    // Atajo de teclado: Barra espaciadora para Play/Pausa
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && !dom.editorSection.classList.contains('hidden')) {
+        e.preventDefault();
+        togglePlayPause();
+      }
+    });
+
+    dom.videoPlayer.addEventListener('play', () => {
+      dom.iconPlay.classList.add('hidden');
+      dom.iconPause.classList.remove('hidden');
+    });
+
+    dom.videoPlayer.addEventListener('pause', () => {
+      dom.iconPlay.classList.remove('hidden');
+      dom.iconPause.classList.add('hidden');
+    });
+
+    dom.btnJumpStart.addEventListener('click', () => {
+      dom.videoPlayer.currentTime = state.startTime;
+      updatePlayheadUI();
+    });
+
+    dom.btnJumpEnd.addEventListener('click', () => {
+      dom.videoPlayer.currentTime = state.endTime;
+      updatePlayheadUI();
+    });
+
+    dom.btnLoop.addEventListener('click', () => {
+      state.isLooping = !state.isLooping;
+      if (state.isLooping) {
+        dom.btnLoop.className = 'px-3 py-2 rounded-xl bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer';
+        dom.btnLoop.querySelector('span').textContent = 'Bucle activo';
+      } else {
+        dom.btnLoop.className = 'px-3 py-2 rounded-xl bg-surface-800 border border-zinc-700/70 text-zinc-400 text-xs font-medium flex items-center gap-1.5 transition cursor-pointer';
+        dom.btnLoop.querySelector('span').textContent = 'Sin bucle';
+      }
+    });
+
+    // Actualización continua durante reproducción
+    dom.videoPlayer.addEventListener('timeupdate', () => {
+      const curr = dom.videoPlayer.currentTime;
+      
+      // Mantener reproducción dentro del rango seleccionado si está reproduciendo
+      if (!dom.videoPlayer.paused && curr >= state.endTime) {
+        if (state.isLooping) {
+          dom.videoPlayer.currentTime = state.startTime;
+        } else {
+          dom.videoPlayer.pause();
+          dom.videoPlayer.currentTime = state.endTime;
+        }
+      }
+      updatePlayheadUI();
+    });
+
+    function updatePlayheadUI() {
+      const curr = dom.videoPlayer.currentTime;
+      dom.currentTimeDisplay.textContent = formatTime(curr);
+      const pct = state.duration > 0 ? Math.min(100, Math.max(0, (curr / state.duration) * 100)) : 0;
+      dom.timelinePlayhead.style.left = `${pct}%`;
+    }
+
+    function updateTimelineUI() {
+      if (state.duration <= 0) return;
+
+      const startPct = (state.startTime / state.duration) * 100;
+      const endPct = (state.endTime / state.duration) * 100;
+      const widthPct = Math.max(0, endPct - startPct);
+
+      dom.handleStart.style.left = `${startPct}%`;
+      dom.handleEnd.style.left = `${endPct}%`;
+      dom.timelineSelectedRange.style.left = `${startPct}%`;
+      dom.timelineSelectedRange.style.width = `${widthPct}%`;
+
+      dom.timelineDimLeft.style.width = `${startPct}%`;
+      dom.timelineDimRight.style.width = `${100 - endPct}%`;
+
+      dom.inputStartTime.value = formatTime(state.startTime);
+      dom.inputEndTime.value = formatTime(state.endTime);
+
+      const selDuration = Math.max(0, state.endTime - state.startTime);
+      dom.selectionDurationDisplay.textContent = formatTime(selDuration);
+      updatePlayheadUI();
+    }
+
+    // Arrastre de manijas de Inicio, Fin y Scrubbing en la línea de tiempo
+    let activeTimelineDrag = null; // 'start' | 'end' | 'scrub'
+
+    function getTimeFromPointerEvent(e) {
+      const rect = dom.timelineTrack.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+      return ratio * state.duration;
+    }
+
+    dom.handleStart.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      activeTimelineDrag = 'start';
+      dom.handleStart.setPointerCapture(e.pointerId);
+    });
+
+    dom.handleEnd.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      activeTimelineDrag = 'end';
+      dom.handleEnd.setPointerCapture(e.pointerId);
+    });
+
+    dom.timelineTrack.addEventListener('pointerdown', (e) => {
+      activeTimelineDrag = 'scrub';
+      const t = getTimeFromPointerEvent(e);
+      dom.videoPlayer.currentTime = t;
+      updatePlayheadUI();
+      dom.timelineTrack.setPointerCapture(e.pointerId);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!activeTimelineDrag) return;
+      const t = getTimeFromPointerEvent(e);
+      const minGap = 0.1; // Mínimo 0.1 segundos de selección
+
+      if (activeTimelineDrag === 'start') {
+        state.startTime = Math.min(t, state.endTime - minGap);
+        state.startTime = Math.max(0, state.startTime);
+        dom.videoPlayer.currentTime = state.startTime;
+        updateTimelineUI();
+      } else if (activeTimelineDrag === 'end') {
+        state.endTime = Math.max(t, state.startTime + minGap);
+        state.endTime = Math.min(state.duration, state.endTime);
+        dom.videoPlayer.currentTime = state.endTime;
+        updateTimelineUI();
+      } else if (activeTimelineDrag === 'scrub') {
+        dom.videoPlayer.currentTime = t;
+        updatePlayheadUI();
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      activeTimelineDrag = null;
+    });
+
+    // Inputs numéricos precisos (mm:ss.ms)
+    dom.inputStartTime.addEventListener('change', () => {
+      const val = parseTime(dom.inputStartTime.value);
+      if (!isNaN(val) && val >= 0 && val < state.endTime - 0.05) {
+        state.startTime = val;
+        dom.videoPlayer.currentTime = val;
+      }
+      updateTimelineUI();
+    });
+
+    dom.inputEndTime.addEventListener('change', () => {
+      const val = parseTime(dom.inputEndTime.value);
+      if (!isNaN(val) && val <= state.duration && val > state.startTime + 0.05) {
+        state.endTime = val;
+        dom.videoPlayer.currentTime = val;
+      }
+      updateTimelineUI();
+    });
+
+    // Botones "Fijar Inicio aquí" / "Fijar Fin aquí"
+    dom.btnSetStartNow.addEventListener('click', () => {
+      const curr = dom.videoPlayer.currentTime;
+      if (curr < state.endTime - 0.1) {
+        state.startTime = curr;
+        updateTimelineUI();
+        showToast(`Inicio fijado en ${formatTime(curr)}`, 'info');
+      } else {
+        showToast('El inicio debe ser menor que el tiempo de fin.', 'warning');
+      }
+    });
+
+    dom.btnSetEndNow.addEventListener('click', () => {
+      const curr = dom.videoPlayer.currentTime;
+      if (curr > state.startTime + 0.1) {
+        state.endTime = curr;
+        updateTimelineUI();
+        showToast(`Fin fijado en ${formatTime(curr)}`, 'info');
+      } else {
+        showToast('El fin debe ser mayor que el tiempo de inicio.', 'warning');
+      }
+    });
+
+    // =========================================================================
+    // HERRAMIENTA INTERACTIVA DE RECORTE VISUAL (CROP BOX)
+    // =========================================================================
+    dom.toggleCrop.addEventListener('change', (e) => {
+      state.isCropEnabled = e.target.checked;
+      if (state.isCropEnabled) {
+        dom.cropToolbar.classList.remove('hidden');
+        dom.cropToolbar.classList.add('flex');
+        dom.cropOverlay.classList.remove('hidden');
+        // Al activar crop, cambiar automáticamente modo de exportación a recodificado
+        dom.exportMode.value = 'encode';
+        updateCropUI();
+      } else {
+        dom.cropToolbar.classList.add('hidden');
+        dom.cropToolbar.classList.remove('flex');
+        dom.cropOverlay.classList.add('hidden');
+        if (state.ffmpegReady) {
+          dom.exportMode.value = 'fast';
+        }
+      }
+    });
+
+    // Selección de proporción (Libre, 16:9, 9:16, 1:1, 4:5)
+    dom.cropAspectBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        dom.cropAspectBtns.forEach(b => {
+          b.classList.remove('bg-indigo-600', 'text-white', 'active');
+          b.classList.add('bg-surface-800', 'text-zinc-300');
+        });
+        btn.classList.add('bg-indigo-600', 'text-white', 'active');
+        btn.classList.remove('bg-surface-800', 'text-zinc-300');
+
+        const aspectAttr = btn.dataset.aspect;
+        state.cropAspect = aspectAttr === 'free' ? 'free' : parseFloat(aspectAttr);
+        applyAspectRatioConstraint();
+        updateCropUI();
+      });
+    });
+
+    dom.btnResetCrop.addEventListener('click', () => {
+      state.crop = { x: 0, y: 0, w: 1, h: 1 };
+      state.cropAspect = 'free';
+      dom.cropAspectBtns.forEach((b, i) => {
+        b.classList.toggle('bg-indigo-600', i === 0);
+        b.classList.toggle('text-white', i === 0);
+        b.classList.toggle('bg-surface-800', i !== 0);
+        b.classList.toggle('text-zinc-300', i !== 0);
+      });
+      updateCropUI();
+    });
+
+    function applyAspectRatioConstraint() {
+      if (state.cropAspect === 'free' || !state.videoWidth || !state.videoHeight) return;
+      
+      // Convertir el ratio deseado (en píxeles reales) a coordenadas normalizadas (0..1)
+      const videoAspect = state.videoWidth / state.videoHeight;
+      const targetNormRatio = state.cropAspect / videoAspect;
+
+      let newW = state.crop.w;
+      let newH = newW / targetNormRatio;
+
+      if (newH > 0.9) {
+        newH = 0.9;
+        newW = newH * targetNormRatio;
+      }
+      if (newW > 0.9) {
+        newW = 0.9;
+        newH = newW / targetNormRatio;
+      }
+
+      state.crop.w = newW;
+      state.crop.h = newH;
+      state.crop.x = Math.max(0, Math.min(1 - newW, state.crop.x));
+      state.crop.y = Math.max(0, Math.min(1 - newH, state.crop.y));
+    }
+
+    function updateCropUI() {
+      dom.cropBox.style.left = `${state.crop.x * 100}%`;
+      dom.cropBox.style.top = `${state.crop.y * 100}%`;
+      dom.cropBox.style.width = `${state.crop.w * 100}%`;
+      dom.cropBox.style.height = `${state.crop.h * 100}%`;
+
+      // Calcular píxeles reales (asegurando números pares para compatibilidad H.264)
+      const pxW = Math.max(2, Math.round((state.crop.w * state.videoWidth) / 2) * 2);
+      const pxH = Math.max(2, Math.round((state.crop.h * state.videoHeight) / 2) * 2);
+      dom.cropDimensionsLabel.textContent = `Área: ${pxW} × ${pxH} px`;
+    }
+
+    // Lógica de arrastre y redimensionamiento del Crop Box
+    let cropDragState = null;
+
+    dom.cropBox.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      const handle = e.target.dataset.handle || 'move';
+      cropDragState = {
+        mode: handle,
+        startX: e.clientX,
+        startY: e.clientY,
+        initCrop: { ...state.crop }
+      };
+      dom.cropBox.setPointerCapture(e.pointerId);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!cropDragState) return;
+      const rect = dom.cropOverlay.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      const dx = (e.clientX - cropDragState.startX) / rect.width;
+      const dy = (e.clientY - cropDragState.startY) / rect.height;
+      const init = cropDragState.initCrop;
+      const minSize = 0.08;
+
+      if (cropDragState.mode === 'move') {
+        state.crop.x = Math.max(0, Math.min(1 - init.w, init.x + dx));
+        state.crop.y = Math.max(0, Math.min(1 - init.h, init.y + dy));
+      } else {
+        let { x, y, w, h } = init;
+        const m = cropDragState.mode;
+
+        if (m.includes('e')) w = Math.max(minSize, Math.min(1 - x, init.w + dx));
+        if (m.includes('s')) h = Math.max(minSize, Math.min(1 - y, init.h + dy));
+        if (m.includes('w')) {
+          const maxDx = init.w - minSize;
+          const clampedDx = Math.max(-init.x, Math.min(maxDx, dx));
+          x = init.x + clampedDx;
+          w = init.w - clampedDx;
+        }
+        if (m.includes('n')) {
+          const maxDy = init.h - minSize;
+          const clampedDy = Math.max(-init.y, Math.min(maxDy, dy));
+          y = init.y + clampedDy;
+          h = init.h - clampedDy;
+        }
+
+        // Mantener relación de aspecto si está bloqueada
+        if (state.cropAspect !== 'free') {
+          const videoAspect = state.videoWidth / state.videoHeight;
+          const targetNormRatio = state.cropAspect / videoAspect;
+          h = w / targetNormRatio;
+          if (y + h > 1) {
+            h = 1 - y;
+            w = h * targetNormRatio;
+          }
+        }
+
+        state.crop = { x, y, w, h };
+      }
+
+      updateCropUI();
+    });
+
+    window.addEventListener('pointerup', () => {
+      cropDragState = null;
+    });
+
+    // =========================================================================
+    // MOTOR DE EXPORTACIÓN (FFMPEG.WASM + FALLBACK NATIVO CANVAS/MEDIARECORDER)
+    // =========================================================================
+    dom.btnExport.addEventListener('click', async () => {
+      if (!state.file || state.isExporting) return;
+
+      // Validar que si hay crop activo no se intente -c copy
+      if (state.isCropEnabled && dom.exportMode.value === 'fast') {
+        dom.exportMode.value = 'encode';
+        showToast('Se cambió a modo Recodificado para aplicar el recorte de área (Crop).', 'info');
+      }
+
+      state.isExporting = true;
+      state.cancelRequested = false;
+      dom.btnExport.disabled = true;
+      dom.exportProgressCard.classList.remove('hidden');
+      dom.exportProgressCard.classList.add('flex');
+      updateExportProgress(2, 'Preparando exportación...');
+
+      try {
+        if (state.ffmpegReady && state.ffmpeg) {
+          await exportWithFFmpeg();
+        } else {
+          await exportWithNativeEngine();
+        }
+      } catch (err) {
+        if (state.cancelRequested) {
+          showToast('Exportación cancelada.', 'warning');
+        } else {
+          console.error('Error durante exportación:', err);
+          // Si FFmpeg falla por memoria/codec en un archivo específico, intentar fallback nativo
+          if (state.ffmpegReady) {
+            showToast('Cambiando automáticamente al motor nativo compatible...', 'warning');
+            try {
+              await exportWithNativeEngine();
+            } catch (fallbackErr) {
+              showToast('No se pudo exportar el video: ' + fallbackErr.message, 'error');
+            }
+          } else {
+            showToast('Error al exportar: ' + err.message, 'error');
+          }
+        }
+      } finally {
+        state.isExporting = false;
+        dom.btnExport.disabled = false;
+        setTimeout(() => {
+          dom.exportProgressCard.classList.add('hidden');
+          dom.exportProgressCard.classList.remove('flex');
+        }, 1200);
+      }
+    });
+
+    dom.btnCancelExport.addEventListener('click', () => {
+      state.cancelRequested = true;
+      dom.exportStatusText.textContent = 'Cancelando...';
+    });
+
+    function updateExportProgress(percent, statusText, noteText) {
+      const clamped = Math.min(100, Math.max(0, Math.round(percent)));
+      dom.exportProgressBar.style.width = `${clamped}%`;
+      dom.exportPercentText.textContent = `${clamped}%`;
+      if (statusText) dom.exportStatusText.textContent = statusText;
+      if (noteText) dom.exportEngineNote.textContent = noteText;
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
+
+    // -------------------------------------------------------------------------
+    // OPCIÓN A: EXPORTACIÓN CON FFMPEG.WASM (CORTE LOSSLESS O RECODIFICADO + CROP)
+    // -------------------------------------------------------------------------
+    async function exportWithFFmpeg() {
+      const ffmpeg = state.ffmpeg;
+      const inputExt = state.file.name.split('.').pop().toLowerCase() || 'mp4';
+      const inputName = `input.${inputExt}`;
+      const isFastCopy = dom.exportMode.value === 'fast' && !state.isCropEnabled;
+      const outExt = isFastCopy ? (inputExt === 'mov' ? 'mp4' : inputExt) : dom.exportFormat.value;
+      const outputName = `output.${outExt}`;
+
+      updateExportProgress(10, 'Cargando archivo en memoria local...', 'FFmpeg WebAssembly (0 subidas a red)');
+
+      // Escribir archivo en el sistema de archivos virtual de FFmpeg
+      const fileData = new Uint8Array(await state.file.arrayBuffer());
+      await ffmpeg.writeFile(inputName, fileData);
+
+      if (state.cancelRequested) throw new Error('Cancelado');
+
+      const clipDuration = Math.max(0.1, state.endTime - state.startTime);
+
+      // Escuchar progreso de FFmpeg
+      const progressHandler = ({ progress }) => {
+        if (state.cancelRequested) return;
+        const pct = 15 + Math.min(82, progress * 82);
+        updateExportProgress(pct, isFastCopy ? 'Copiando flujos de video y audio...' : 'Renderizando video recortado...');
+      };
+      ffmpeg.on('progress', progressHandler);
+
+      let args = [];
+
+      if (isFastCopy) {
+        // Corte ultrarrápido sin recodificar (-c copy)
+        args = [
+          '-ss', state.startTime.toFixed(3),
+          '-i', inputName,
+          '-t', clipDuration.toFixed(3),
+          '-c', 'copy',
+          '-movflags', '+faststart',
+          '-avoid_negative_ts', 'make_zero',
+          outputName
+        ];
+      } else {
+        // Recodificación con filtro Crop opcional
+        const vfFilters = [];
+        if (state.isCropEnabled) {
+          const cw = Math.max(2, Math.round((state.crop.w * state.videoWidth) / 2) * 2);
+          const ch = Math.max(2, Math.round((state.crop.h * state.videoHeight) / 2) * 2);
+          const cx = Math.max(0, Math.round((state.crop.x * state.videoWidth) / 2) * 2);
+          const cy = Math.max(0, Math.round((state.crop.y * state.videoHeight) / 2) * 2);
+          vfFilters.push(`crop=${cw}:${ch}:${cx}:${cy}`);
+        }
+        // Asegurar dimensiones pares
+        vfFilters.push('scale=trunc(iw/2)*2:trunc(ih/2)*2');
+
+        if (outExt === 'webm') {
+          args = [
+            '-ss', state.startTime.toFixed(3),
+            '-i', inputName,
+            '-t', clipDuration.toFixed(3),
+            '-vf', vfFilters.join(','),
+            '-c:v', 'libvpx',
+            '-crf', '18',
+            '-b:v', '2M',
+            '-c:a', 'libvorbis',
+            outputName
+          ];
+        } else {
+          args = [
+            '-ss', state.startTime.toFixed(3),
+            '-i', inputName,
+            '-t', clipDuration.toFixed(3),
+            '-vf', vfFilters.join(','),
+            '-c:v', 'libx264',
+            '-preset', 'ultrafast',
+            '-crf', '20',
+            '-c:a', 'aac',
+            '-b:a', '128k',
+            '-movflags', '+faststart',
+            outputName
+          ];
+        }
+      }
+
+      await ffmpeg.exec(args);
+      ffmpeg.off('progress', progressHandler);
+
+      if (state.cancelRequested) {
+        await ffmpeg.deleteFile(inputName).catch(() => {});
+        throw new Error('Cancelado');
+      }
+
+      updateExportProgress(98, 'Generando descarga...');
+      const outputData = await ffmpeg.readFile(outputName);
+      
+      // Limpiar memoria virtual
+      await ffmpeg.deleteFile(inputName).catch(() => {});
+      await ffmpeg.deleteFile(outputName).catch(() => {});
+
+      const mimeType = outExt === 'webm' ? 'video/webm' : 'video/mp4';
+      const blob = new Blob([outputData.buffer], { type: mimeType });
+      const baseName = state.file.name.replace(/\.[^/.]+$/, '');
+      triggerDownload(blob, `${baseName}_recortado.${outExt}`);
+
+      updateExportProgress(100, '¡Exportación completada!');
+      showToast('¡Video exportado y descargado con éxito!', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // OPCIÓN B: MOTOR NATIVO RÁPIDO (CANVAS + WEBAUDIO + MEDIARECORDER)
+    // Garantiza funcionamiento sin cabeceras COOP/COEP ni workers externos
+    // -------------------------------------------------------------------------
+    async function exportWithNativeEngine() {
+      return new Promise(async (resolve, reject) => {
+        try {
+          const clipDuration = Math.max(0.1, state.endTime - state.startTime);
+          updateExportProgress(5, 'Preparando captura de alta velocidad...', 'Motor Nativo del Navegador (Canvas + Audio sincronizado)');
+
+          // Crear elemento de video oculto dedicado para renderizado limpio
+          const hiddenVideo = document.createElement('video');
+          hiddenVideo.src = state.fileUrl;
+          hiddenVideo.muted = false;
+          hiddenVideo.playsInline = true;
+          hiddenVideo.crossOrigin = 'anonymous';
+
+          await new Promise((res, rej) => {
+            hiddenVideo.onloadedmetadata = res;
+            hiddenVideo.onerror = () => rej(new Error('Error al leer el flujo de video'));
+          });
+
+          // Calcular dimensiones de salida (con o sin crop)
+          let sx = 0, sy = 0, sw = hiddenVideo.videoWidth, sh = hiddenVideo.videoHeight;
+          if (state.isCropEnabled) {
+            sx = Math.round(state.crop.x * sw);
+            sy = Math.round(state.crop.y * sh);
+            sw = Math.max(2, Math.round((state.crop.w * sw) / 2) * 2);
+            sh = Math.max(2, Math.round((state.crop.h * sh) / 2) * 2);
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = sw;
+          canvas.height = sh;
+          const ctx = canvas.getContext('2d', { alpha: false });
+
+          // Posicionar en el segundo inicial
+          hiddenVideo.currentTime = state.startTime;
+          await new Promise(res => { hiddenVideo.onseeked = res; });
+
+          // Capturar flujo de video desde Canvas a 30/60 FPS
+          const canvasStream = canvas.captureStream(30);
+
+          // Capturar pista de audio sincronizada usando Web Audio API
+          let audioCtx = null;
+          try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const source = audioCtx.createMediaElementSource(hiddenVideo);
+            const dest = audioCtx.createMediaStreamDestination();
+            source.connect(dest);
+            // No conectar a audioCtx.destination para que no suene doble mientras exporta
+            dest.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+          } catch (audioErr) {
+            console.warn('El video no tiene pista de audio o no pudo capturarse:', audioErr);
+          }
+
+          // Elegir mejor codec soportado por el navegador (MP4 nativo si está disponible, si no WebM VP9/VP8)
+          const preferMp4 = dom.exportFormat.value === 'mp4';
+          const mimeCandidates = preferMp4
+            ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+            : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+
+          const selectedMime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+          const outExt = selectedMime.includes('mp4') ? 'mp4' : 'webm';
+
+          const recorder = new MediaRecorder(canvasStream, {
+            mimeType: selectedMime || undefined,
+            videoBitsPerSecond: 6_000_000 // 6 Mbps alta calidad
+          });
+
+          const chunks = [];
+          recorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) chunks.push(e.data);
+          };
+
+          recorder.onstop = () => {
+            if (audioCtx) audioCtx.close().catch(() => {});
+            if (state.cancelRequested) {
+              reject(new Error('Cancelado'));
+              return;
+            }
+            const blob = new Blob(chunks, { type: selectedMime || `video/${outExt}` });
+            const baseName = state.file.name.replace(/\.[^/.]+$/, '');
+            triggerDownload(blob, `${baseName}_recortado.${outExt}`);
+            updateExportProgress(100, '¡Exportación completada!');
+            showToast(`¡Video exportado en formato .${outExt.toUpperCase()}!`, 'success');
+            resolve();
+          };
+
+          // Iniciar grabación y reproducción
+          recorder.start(100);
+          await hiddenVideo.play();
+
+          const renderLoop = () => {
+            if (state.cancelRequested) {
+              hiddenVideo.pause();
+              if (recorder.state !== 'inactive') recorder.stop();
+              return;
+            }
+
+            const elapsed = hiddenVideo.currentTime - state.startTime;
+            const pct = Math.min(99, (elapsed / clipDuration) * 100);
+            updateExportProgress(pct, `Grabando fragmento: ${formatTime(Math.max(0, elapsed))} / ${formatTime(clipDuration)}`);
+
+            // Dibujar fotograma recortado en el canvas
+            ctx.drawImage(hiddenVideo, sx, sy, sw, sh, 0, 0, sw, sh);
+
+            if (hiddenVideo.currentTime >= state.endTime || hiddenVideo.ended) {
+              hiddenVideo.pause();
+              if (recorder.state !== 'inactive') recorder.stop();
+              return;
+            }
+
+            requestAnimationFrame(renderLoop);
+          };
+
+          requestAnimationFrame(renderLoop);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+  </script>
+</body>
+</html>
