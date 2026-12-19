@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Descargador de TikTok</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .glass {
+      background: rgba(24, 24, 27, 0.85);
+      border: 1px solid rgba(63, 63, 70, 0.6);
+      backdrop-filter: blur(12px);
+    }
+    .spinner {
+      border: 2px solid rgba(255, 255, 255, 0.2);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+
+  <main class="w-full max-w-2xl space-y-6">
+    <!-- Encabezado -->
+    <div class="text-center space-y-2">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-400">
+        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+        Sin marca de agua · Selector de calidad
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+        Descargador de TikTok
+      </h1>
+      <p class="text-sm text-zinc-400">
+        Pega el enlace del video para elegir la resolución y descargarlo en MP4 o MP3.
+      </p>
+    </div>
+
+    <!-- Caja de búsqueda -->
+    <section class="glass rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+      <form id="searchForm" class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1">
+          <input
+            id="urlInput"
+            type="url"
+            placeholder="https://www.tiktok.com/@usuario/video/..."
+            required
+            class="w-full bg-zinc-950 border border-zinc-700 focus:border-white focus:outline-none rounded-xl pl-4 pr-20 py-3 text-sm text-white placeholder-zinc-500 transition"
+          />
+          <button
+            type="button"
+            id="pasteBtn"
+            class="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-lg transition"
+          >
+            Pegar
+          </button>
+        </div>
+        <button
+          type="submit"
+          id="fetchBtn"
+          class="bg-white hover:bg-zinc-200 text-black font-semibold text-sm px-6 py-3 rounded-xl flex items-center justify-center gap-2 transition disabled:opacity-50"
+        >
+          <span id="fetchBtnText">Obtener video</span>
+          <span id="fetchSpinner" class="spinner !border-black/20 !border-t-black hidden"></span>
+        </button>
+      </form>
+
+      <!-- Mensajes de estado / error -->
+      <div id="statusBox" class="hidden rounded-xl p-3 text-sm"></div>
+    </section>
+
+    <!-- Resultado -->
+    <section id="resultCard" class="hidden glass rounded-2xl overflow-hidden shadow-2xl">
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-5 p-5">
+        <!-- Vista previa / Portada -->
+        <div class="sm:col-span-5 flex flex-col gap-3">
+          <div class="relative aspect-[9/16] max-h-80 w-full bg-zinc-950 rounded-xl overflow-hidden border border-zinc-800">
+            <img id="videoCover" src="" alt="Portada" class="w-full h-full object-cover" />
+            <span id="videoDuration" class="absolute bottom-2 right-2 bg-black/75 text-white text-xs px-2 py-0.5 rounded-md font-mono">
+              00:00
+            </span>
+          </div>
+          <div class="flex items-center justify-between text-xs text-zinc-400 px-1">
+            <span id="statViews">0 vistas</span>
+            <span id="statLikes">0 likes</span>
+            <span id="statComments">0 com.</span>
+          </div>
+        </div>
+
+        <!-- Info y selector de resolución -->
+        <div class="sm:col-span-7 flex flex-col justify-between space-y-5">
+          <div class="space-y-3">
+            <div class="flex items-center gap-3">
+              <img id="authorAvatar" src="" alt="Avatar" class="w-10 h-10 rounded-full object-cover border border-zinc-700" />
+              <div class="min-w-0">
+                <p id="authorName" class="text-sm font-semibold text-white truncate">Autor</p>
+                <p id="authorHandle" class="text-xs text-zinc-400 truncate">@usuario</p>
+              </div>
+            </div>
+            <p id="videoTitle" class="text-sm text-zinc-300 line-clamp-3 leading-relaxed"></p>
+          </div>
+
+          <div class="space-y-3">
+            <label for="qualitySelect" class="block text-xs font-medium text-zinc-400 uppercase tracking-wider">
+              Elige la resolución / formato
+            </label>
+            <select
+              id="qualitySelect"
+              class="w-full bg-zinc-950 border border-zinc-700 focus:border-white focus:outline-none rounded-xl px-4 py-3 text-sm text-white"
+            ></select>
+
+            <button
+              type="button"
+              id="downloadBtn"
+              class="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-sm py-3 rounded-xl flex items-center justify-center gap-2 transition disabled:opacity-50"
+            >
+              <span id="downloadBtnText">Descargar archivo</span>
+              <span id="downloadSpinner" class="spinner !border-black/20 !border-t-black hidden"></span>
+            </button>
+
+            <a
+              id="directLink"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="block text-center text-xs text-zinc-400 hover:text-white underline underline-offset-4 transition"
+            >
+              ¿No inicia la descarga? Abrir enlace directo
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p class="text-center text-xs text-zinc-600">
+      Nota: La resolución máxima disponible depende del archivo original que expone TikTok (usualmente hasta 1080p en HD).
+    </p>
+  </main>
+
+  <script>
+    const form = document.getElementById('searchForm');
+    const urlInput = document.getElementById('urlInput');
+    const pasteBtn = document.getElementById('pasteBtn');
+    const fetchBtn = document.getElementById('fetchBtn');
+    const fetchBtnText = document.getElementById('fetchBtnText');
+    const fetchSpinner = document.getElementById('fetchSpinner');
+    const statusBox = document.getElementById('statusBox');
+    const resultCard = document.getElementById('resultCard');
+
+    const videoCover = document.getElementById('videoCover');
+    const videoDuration = document.getElementById('videoDuration');
+    const authorAvatar = document.getElementById('authorAvatar');
+    const authorName = document.getElementById('authorName');
+    const authorHandle = document.getElementById('authorHandle');
+    const videoTitle = document.getElementById('videoTitle');
+    const statViews = document.getElementById('statViews');
+    const statLikes = document.getElementById('statLikes');
+    const statComments = document.getElementById('statComments');
+
+    const qualitySelect = document.getElementById('qualitySelect');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const downloadBtnText = document.getElementById('downloadBtnText');
+    const downloadSpinner = document.getElementById('downloadSpinner');
+    const directLink = document.getElementById('directLink');
+
+    let currentVideoData = null;
+
+    function showStatus(message, type = 'error') {
+      statusBox.classList.remove('hidden', 'bg-red-500/10', 'border-red-500/30', 'text-red-300', 'bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-300', 'border');
+      statusBox.classList.add('border');
+      if (type === 'error') {
+        statusBox.classList.add('bg-red-500/10', 'border-red-500/30', 'text-red-300');
+      } else {
+        statusBox.classList.add('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-300');
+      }
+      statusBox.textContent = message;
+    }
+
+    function hideStatus() {
+      statusBox.classList.add('hidden');
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || isNaN(bytes)) return '';
+      const mb = bytes / (1024 * 1024);
+      return ` · ~${mb.toFixed(1)} MB`;
+    }
+
+    function formatNumber(num) {
+      if (!num) return '0';
+      if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + 'M';
+      if (num >= 1_000) return (num / 1_000).toFixed(1) + 'K';
+      return String(num);
+    }
+
+    function formatDuration(sec) {
+      if (!sec) return '00:00';
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function normalizeUrl(url) {
+      if (!url) return '';
+      if (url.startsWith('http://') || url.startsWith('https://')) return url;
+      return 'https://www.tikwm.com' + url;
+    }
+
+    pasteBtn.addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          urlInput.value = text.trim();
+          urlInput.focus();
+        }
+      } catch {
+        showStatus('Tu navegador bloqueó el acceso al portapapeles. Pega el enlace manualmente con Ctrl+V.');
+      }
+    });
+
+    qualitySelect.addEventListener('change', () => {
+      directLink.href = qualitySelect.value;
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      hideStatus();
+      resultCard.classList.add('hidden');
+
+      const rawUrl = urlInput.value.trim();
+      if (!rawUrl.includes('tiktok.com')) {
+        showStatus('Introduce un enlace válido de TikTok (ej. https://www.tiktok.com/... o https://vm.tiktok.com/...).');
+        return;
+      }
+
+      fetchBtn.disabled = true;
+      fetchBtnText.textContent = 'Buscando...';
+      fetchSpinner.classList.remove('hidden');
+
+      try {
+        const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(rawUrl)}&hd=1`;
+        const response = await fetch(apiUrl);
+        if (!response.ok) throw new Error('No se pudo conectar con la API.');
+        const json = await response.json();
+
+        if (json.code !== 0 || !json.data) {
+          throw new Error(json.msg || 'No se pudo obtener el video. Verifica que sea público e inténtalo de nuevo.');
+        }
+
+        const data = json.data;
+        currentVideoData = data;
+
+        // Rellenar vista previa
+        videoCover.src = normalizeUrl(data.cover || data.origin_cover);
+        videoDuration.textContent = formatDuration(data.duration);
+        authorAvatar.src = normalizeUrl(data.author?.avatar || '');
+        authorName.textContent = data.author?.nickname || 'Usuario de TikTok';
+        authorHandle.textContent = '@' + (data.author?.unique_id || 'tiktok');
+        videoTitle.textContent = data.title || 'Sin descripción';
+        statViews.textContent = `${formatNumber(data.play_count)} vistas`;
+        statLikes.textContent = `${formatNumber(data.digg_count)} likes`;
+        statComments.textContent = `${formatNumber(data.comment_count)} com.`;
+
+        // Rellenar opciones de resolución
+        qualitySelect.innerHTML = '';
+        const options = [];
+
+        if (data.hdplay) {
+          options.push({
+            label: `HD Sin marca de agua (MP4)${formatBytes(data.hd_size)}`,
+            url: normalizeUrl(data.hdplay),
+            ext: 'mp4',
+            tag: 'hd'
+          });
+        }
+        if (data.play) {
+          options.push({
+            label: `Estándar / SD Sin marca de agua (MP4)${formatBytes(data.size)}`,
+            url: normalizeUrl(data.play),
+            ext: 'mp4',
+            tag: 'sd'
+          });
+        }
+        if (data.wmplay) {
+          options.push({
+            label: `Con marca de agua (MP4)${formatBytes(data.wm_size)}`,
+            url: normalizeUrl(data.wmplay),
+            ext: 'mp4',
+            tag: 'wm'
+          });
+        }
+        if (data.music) {
+          options.push({
+            label: `Solo audio original (MP3)`,
+            url: normalizeUrl(data.music),
+            ext: 'mp3',
+            tag: 'audio'
+          });
+        }
+
+        if (options.length === 0) {
+          throw new Error('No se encontraron enlaces de descarga para esta publicación.');
+        }
+
+        options.forEach((opt) => {
+          const el = document.createElement('option');
+          el.value = opt.url;
+          el.dataset.ext = opt.ext;
+          el.dataset.tag = opt.tag;
+          el.textContent = opt.label;
+          qualitySelect.appendChild(el);
+        });
+
+        directLink.href = options[0].url;
+        resultCard.classList.remove('hidden');
+      } catch (err) {
+        showStatus(err.message || 'Ocurrió un error al consultar el video.');
+      } finally {
+        fetchBtn.disabled = false;
+        fetchBtnText.textContent = 'Obtener video';
+        fetchSpinner.classList.add('hidden');
+      }
+    });
+
+    downloadBtn.addEventListener('click', async () => {
+      const selectedOption = qualitySelect.options[qualitySelect.selectedIndex];
+      if (!selectedOption || !selectedOption.value) return;
+
+      const fileUrl = selectedOption.value;
+      const ext = selectedOption.dataset.ext || 'mp4';
+      const tag = selectedOption.dataset.tag || 'video';
+      const author = (currentVideoData?.author?.unique_id || 'tiktok').replace(/[^a-zA-Z0-9_-]/g, '');
+      const id = currentVideoData?.id || Date.now();
+      const filename = `${author}_${id}_${tag}.${ext}`;
+
+      downloadBtn.disabled = true;
+      downloadBtnText.textContent = 'Descargando...';
+      downloadSpinner.classList.remove('hidden');
+      hideStatus();
+
+      try {
+        const res = await fetch(fileUrl);
+        if (!res.ok) throw new Error('Error al descargar el archivo.');
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+        showStatus(`Descarga completada: ${filename}`, 'success');
+      } catch {
+        // Fallback si el servidor CDN bloquea la descarga vía fetch (CORS)
+        window.open(fileUrl, '_blank', 'noopener,noreferrer');
+        showStatus('Se abrió el enlace directo en una nueva pestaña. Usa "Guardar video como..." si no se descarga automáticamente.', 'success');
+      } finally {
+        downloadBtn.disabled = false;
+        downloadBtnText.textContent = 'Descargar archivo';
+        downloadSpinner.classList.add('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
