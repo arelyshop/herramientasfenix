@@ -2,8 +2,17 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Descargador de TikTok</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Descargador" />
+  <title>Descargador de TikTok y X (Twitter)</title>
+
+  <!-- Tu icono SVG integrado para favicon y acceso directo -->
+  <link id="appIcon" rel="icon" type="image/svg+xml" href="" />
+  <link id="appleIcon" rel="apple-touch-icon" href="" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -32,17 +41,44 @@
 <body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
 
   <main class="w-full max-w-2xl space-y-6">
-    <!-- Encabezado -->
-    <div class="text-center space-y-2">
+    <!-- Botón de instalación PWA -->
+    <div class="flex justify-center">
+      <button
+        id="installBtn"
+        type="button"
+        class="hidden items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
+        </svg>
+        Instalar como App
+      </button>
+    </div>
+
+    <!-- Encabezado con tu icono -->
+    <div class="text-center space-y-3">
+      <div class="flex justify-center">
+        <div class="w-14 h-14 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-center shadow-lg">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14" class="w-9 h-9">
+            <path fill="url(#header_tiktok_grad)" fill-rule="evenodd" d="M3.65727.474686C4.73112.35499 5.85168.25 7 .25s2.26888.10499 3.3427.224686c1.672.186363 3.0154 1.528614 3.1946 3.203594.1143 1.0683.2127 2.18136.2127 3.32172 0 1.14035-.0984 2.25341-.2127 3.3217-.1792 1.675-1.5226 3.0173-3.1946 3.2036C9.26888 13.645 8.14832 13.75 7 13.75c-1.14832 0-2.26888-.105-3.34273-.2247C1.98532 13.339.641908 11.9967.462704 10.3217.348408 9.25341.25 8.14035.25 7c0-1.14036.098408-2.25342.212704-3.32172C.641907 2.0033 1.98532.661049 3.65727.474686ZM8.33196 2.88158c-.07199-.30933-.36451-.51549-.68003-.47927-.31552.03623-.55371.30333-.55371.62092v5.7767c0 .8571-.69482 1.55187-1.55192 1.55187s-1.55192-.69477-1.55192-1.55187c0-.8571.69482-1.55192 1.55192-1.55192.34518 0 .625-.27982.625-.625s-.27982-.625-.625-.625c-1.54745 0-2.80192 1.25446-2.80192 2.80192 0 1.54747 1.25447 2.80187 2.80192 2.80187 1.54746 0 2.80192-1.2544 2.80192-2.80187v-3.489c.60063.50936 1.37344.78914 2.28188.78914.3452 0 .625-.27982.625-.625s-.2798-.625-.625-.625c-.66013 0-1.15085-.20396-1.51126-.52541-.36769-.32795-.64091-.81582-.78688-1.44308Z" clip-rule="evenodd"></path>
+            <defs>
+              <linearGradient id="header_tiktok_grad" x1="13.704" x2="-2.283" y1="13.753" y2="4.76" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ff51e3"></stop>
+                <stop offset="1" stop-color="#1b4dff"></stop>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-400">
         <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-        Sin marca de agua · Selector de calidad
+        TikTok + X (Twitter) · Web App
       </div>
       <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-        Descargador de TikTok
+        Descargador de Video
       </h1>
       <p class="text-sm text-zinc-400">
-        Pega el enlace del video para elegir la resolución y descargarlo en MP4 o MP3.
+        Pega un enlace de TikTok o X / Twitter para elegir la resolución y descargarlo en MP4 o MP3.
       </p>
     </div>
 
@@ -53,7 +89,7 @@
           <input
             id="urlInput"
             type="url"
-            placeholder="https://www.tiktok.com/@usuario/video/..."
+            placeholder="https://www.tiktok.com/... o https://x.com/usuario/status/..."
             required
             class="w-full bg-zinc-950 border border-zinc-700 focus:border-white focus:outline-none rounded-xl pl-4 pr-20 py-3 text-sm text-white placeholder-zinc-500 transition"
           />
@@ -86,6 +122,9 @@
         <div class="sm:col-span-5 flex flex-col gap-3">
           <div class="relative aspect-[9/16] max-h-80 w-full bg-zinc-950 rounded-xl overflow-hidden border border-zinc-800">
             <img id="videoCover" src="" alt="Portada" class="w-full h-full object-cover" />
+            <span id="platformBadge" class="absolute top-2 left-2 bg-black/75 text-white text-[11px] font-semibold px-2 py-0.5 rounded-md border border-zinc-700">
+              TikTok
+            </span>
             <span id="videoDuration" class="absolute bottom-2 right-2 bg-black/75 text-white text-xs px-2 py-0.5 rounded-md font-mono">
               00:00
             </span>
@@ -101,13 +140,13 @@
         <div class="sm:col-span-7 flex flex-col justify-between space-y-5">
           <div class="space-y-3">
             <div class="flex items-center gap-3">
-              <img id="authorAvatar" src="" alt="Avatar" class="w-10 h-10 rounded-full object-cover border border-zinc-700" />
+              <img id="authorAvatar" src="" alt="Avatar" class="w-10 h-10 rounded-full object-cover border border-zinc-700 bg-zinc-800" />
               <div class="min-w-0">
                 <p id="authorName" class="text-sm font-semibold text-white truncate">Autor</p>
                 <p id="authorHandle" class="text-xs text-zinc-400 truncate">@usuario</p>
               </div>
             </div>
-            <p id="videoTitle" class="text-sm text-zinc-300 line-clamp-3 leading-relaxed"></p>
+            <p id="videoTitle" class="text-sm text-zinc-300 line-clamp-4 leading-relaxed"></p>
           </div>
 
           <div class="space-y-3">
@@ -143,236 +182,10 @@
     </section>
 
     <p class="text-center text-xs text-zinc-600">
-      Nota: La resolución máxima disponible depende del archivo original que expone TikTok (usualmente hasta 1080p en HD).
+      Soporta enlaces de <span class="text-zinc-400">tiktok.com</span>, <span class="text-zinc-400">vm.tiktok.com</span>, <span class="text-zinc-400">x.com</span> y <span class="text-zinc-400">twitter.com</span>.
     </p>
   </main>
 
   <script>
-    const form = document.getElementById('searchForm');
-    const urlInput = document.getElementById('urlInput');
-    const pasteBtn = document.getElementById('pasteBtn');
-    const fetchBtn = document.getElementById('fetchBtn');
-    const fetchBtnText = document.getElementById('fetchBtnText');
-    const fetchSpinner = document.getElementById('fetchSpinner');
-    const statusBox = document.getElementById('statusBox');
-    const resultCard = document.getElementById('resultCard');
-
-    const videoCover = document.getElementById('videoCover');
-    const videoDuration = document.getElementById('videoDuration');
-    const authorAvatar = document.getElementById('authorAvatar');
-    const authorName = document.getElementById('authorName');
-    const authorHandle = document.getElementById('authorHandle');
-    const videoTitle = document.getElementById('videoTitle');
-    const statViews = document.getElementById('statViews');
-    const statLikes = document.getElementById('statLikes');
-    const statComments = document.getElementById('statComments');
-
-    const qualitySelect = document.getElementById('qualitySelect');
-    const downloadBtn = document.getElementById('downloadBtn');
-    const downloadBtnText = document.getElementById('downloadBtnText');
-    const downloadSpinner = document.getElementById('downloadSpinner');
-    const directLink = document.getElementById('directLink');
-
-    let currentVideoData = null;
-
-    function showStatus(message, type = 'error') {
-      statusBox.classList.remove('hidden', 'bg-red-500/10', 'border-red-500/30', 'text-red-300', 'bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-300', 'border');
-      statusBox.classList.add('border');
-      if (type === 'error') {
-        statusBox.classList.add('bg-red-500/10', 'border-red-500/30', 'text-red-300');
-      } else {
-        statusBox.classList.add('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-300');
-      }
-      statusBox.textContent = message;
-    }
-
-    function hideStatus() {
-      statusBox.classList.add('hidden');
-    }
-
-    function formatBytes(bytes) {
-      if (!bytes || isNaN(bytes)) return '';
-      const mb = bytes / (1024 * 1024);
-      return ` · ~${mb.toFixed(1)} MB`;
-    }
-
-    function formatNumber(num) {
-      if (!num) return '0';
-      if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + 'M';
-      if (num >= 1_000) return (num / 1_000).toFixed(1) + 'K';
-      return String(num);
-    }
-
-    function formatDuration(sec) {
-      if (!sec) return '00:00';
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    }
-
-    function normalizeUrl(url) {
-      if (!url) return '';
-      if (url.startsWith('http://') || url.startsWith('https://')) return url;
-      return 'https://www.tikwm.com' + url;
-    }
-
-    pasteBtn.addEventListener('click', async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          urlInput.value = text.trim();
-          urlInput.focus();
-        }
-      } catch {
-        showStatus('Tu navegador bloqueó el acceso al portapapeles. Pega el enlace manualmente con Ctrl+V.');
-      }
-    });
-
-    qualitySelect.addEventListener('change', () => {
-      directLink.href = qualitySelect.value;
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      hideStatus();
-      resultCard.classList.add('hidden');
-
-      const rawUrl = urlInput.value.trim();
-      if (!rawUrl.includes('tiktok.com')) {
-        showStatus('Introduce un enlace válido de TikTok (ej. https://www.tiktok.com/... o https://vm.tiktok.com/...).');
-        return;
-      }
-
-      fetchBtn.disabled = true;
-      fetchBtnText.textContent = 'Buscando...';
-      fetchSpinner.classList.remove('hidden');
-
-      try {
-        const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(rawUrl)}&hd=1`;
-        const response = await fetch(apiUrl);
-        if (!response.ok) throw new Error('No se pudo conectar con la API.');
-        const json = await response.json();
-
-        if (json.code !== 0 || !json.data) {
-          throw new Error(json.msg || 'No se pudo obtener el video. Verifica que sea público e inténtalo de nuevo.');
-        }
-
-        const data = json.data;
-        currentVideoData = data;
-
-        // Rellenar vista previa
-        videoCover.src = normalizeUrl(data.cover || data.origin_cover);
-        videoDuration.textContent = formatDuration(data.duration);
-        authorAvatar.src = normalizeUrl(data.author?.avatar || '');
-        authorName.textContent = data.author?.nickname || 'Usuario de TikTok';
-        authorHandle.textContent = '@' + (data.author?.unique_id || 'tiktok');
-        videoTitle.textContent = data.title || 'Sin descripción';
-        statViews.textContent = `${formatNumber(data.play_count)} vistas`;
-        statLikes.textContent = `${formatNumber(data.digg_count)} likes`;
-        statComments.textContent = `${formatNumber(data.comment_count)} com.`;
-
-        // Rellenar opciones de resolución
-        qualitySelect.innerHTML = '';
-        const options = [];
-
-        if (data.hdplay) {
-          options.push({
-            label: `HD Sin marca de agua (MP4)${formatBytes(data.hd_size)}`,
-            url: normalizeUrl(data.hdplay),
-            ext: 'mp4',
-            tag: 'hd'
-          });
-        }
-        if (data.play) {
-          options.push({
-            label: `Estándar / SD Sin marca de agua (MP4)${formatBytes(data.size)}`,
-            url: normalizeUrl(data.play),
-            ext: 'mp4',
-            tag: 'sd'
-          });
-        }
-        if (data.wmplay) {
-          options.push({
-            label: `Con marca de agua (MP4)${formatBytes(data.wm_size)}`,
-            url: normalizeUrl(data.wmplay),
-            ext: 'mp4',
-            tag: 'wm'
-          });
-        }
-        if (data.music) {
-          options.push({
-            label: `Solo audio original (MP3)`,
-            url: normalizeUrl(data.music),
-            ext: 'mp3',
-            tag: 'audio'
-          });
-        }
-
-        if (options.length === 0) {
-          throw new Error('No se encontraron enlaces de descarga para esta publicación.');
-        }
-
-        options.forEach((opt) => {
-          const el = document.createElement('option');
-          el.value = opt.url;
-          el.dataset.ext = opt.ext;
-          el.dataset.tag = opt.tag;
-          el.textContent = opt.label;
-          qualitySelect.appendChild(el);
-        });
-
-        directLink.href = options[0].url;
-        resultCard.classList.remove('hidden');
-      } catch (err) {
-        showStatus(err.message || 'Ocurrió un error al consultar el video.');
-      } finally {
-        fetchBtn.disabled = false;
-        fetchBtnText.textContent = 'Obtener video';
-        fetchSpinner.classList.add('hidden');
-      }
-    });
-
-    downloadBtn.addEventListener('click', async () => {
-      const selectedOption = qualitySelect.options[qualitySelect.selectedIndex];
-      if (!selectedOption || !selectedOption.value) return;
-
-      const fileUrl = selectedOption.value;
-      const ext = selectedOption.dataset.ext || 'mp4';
-      const tag = selectedOption.dataset.tag || 'video';
-      const author = (currentVideoData?.author?.unique_id || 'tiktok').replace(/[^a-zA-Z0-9_-]/g, '');
-      const id = currentVideoData?.id || Date.now();
-      const filename = `${author}_${id}_${tag}.${ext}`;
-
-      downloadBtn.disabled = true;
-      downloadBtnText.textContent = 'Descargando...';
-      downloadSpinner.classList.remove('hidden');
-      hideStatus();
-
-      try {
-        const res = await fetch(fileUrl);
-        if (!res.ok) throw new Error('Error al descargar el archivo.');
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
-
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
-        showStatus(`Descarga completada: ${filename}`, 'success');
-      } catch {
-        // Fallback si el servidor CDN bloquea la descarga vía fetch (CORS)
-        window.open(fileUrl, '_blank', 'noopener,noreferrer');
-        showStatus('Se abrió el enlace directo en una nueva pestaña. Usa "Guardar video como..." si no se descarga automáticamente.', 'success');
-      } finally {
-        downloadBtn.disabled = false;
-        downloadBtnText.textContent = 'Descargar archivo';
-        downloadSpinner.classList.add('hidden');
-      }
-    });
-  </script>
-</body>
-</html>
+    // 1) Icono SVG proporcionado -> convertido a Data URI para favicon, iOS y Manifest PWA
+    const rawIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 14 14" id="Tiktok-Logo--Streamline-Flex-Gradient"><desc>Tiktok Logo Streamline Icon: https://streamlinehq.com</desc><g id="tiktok-logo"><path id="Subtract" fill="url(#paint0_linear_9380_995)" fill-rule="evenodd" d="M3.65727.474686C4.73112.35499 5.85168.25 7 .25s2.26888.10499 3.3427.224686c1.672.186363 3.0154 1.528614 3.1946 3.203594.1143 1.0683.2127 2.18136.2127 3.32172 0 1.14035-.0984 2.25341-.2127 3.3217-.1792 1.675-1.5226 3.0173-3.1946 3.2036C9.26888 13.645 8.14832 13.75 7 13.75c-1.14832 0-2.26888-.105-3.34273-.2247C1.98532 13.339.641908 11.9967.462704 10.3217.348408 9.25341.25 8.14035.25 7c0-1.14036.098408-2.25342.212704-3.32172C.641907 2.0033 1.98532.661049 3.65727.474686ZM8.33196 2.88158c-.07199-.30933-.36451-.51549-.68003-.47927-.31552.03623-.55371.30333-.55371.62092v5.7767c0 .8571-.69482 1.55187-1.55192 1.55187s-1.55192-.69477-1.55192-1.55187c0-.8571.69482-1.55192 1.55192-1.55192.34518 0 .625-.27982.625-.625s-.27982-.625-.625-.625c-1.54745 0-2.80192 
