@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Draw Bridge Puzzle</title>
+    <title>Draw Bridge Puzzle - Físicas Reales</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -36,41 +36,43 @@
         }
         #top-ui {
             position: absolute;
-            top: 16px;
-            left: 16px;
-            right: 16px;
+            top: 14px;
+            left: 14px;
+            right: 14px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 8px;
             pointer-events: none;
             z-index: 10;
         }
         .badge {
-            background: rgba(0, 0, 0, 0.35);
+            background: rgba(17, 24, 39, 0.55);
             backdrop-filter: blur(4px);
             color: #fff;
-            padding: 8px 14px;
-            border-radius: 20px;
+            padding: 7px 12px;
+            border-radius: 18px;
             font-weight: 700;
-            font-size: 15px;
+            font-size: 14px;
             pointer-events: auto;
         }
         .controls {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             pointer-events: auto;
         }
         button {
             border: none;
-            border-radius: 20px;
-            padding: 9px 16px;
+            border-radius: 18px;
+            padding: 8px 13px;
             font-weight: 700;
-            font-size: 14px;
+            font-size: 13px;
             cursor: pointer;
             box-shadow: 0 3px 10px rgba(0,0,0,0.2);
             transition: transform 0.1s;
         }
         button:active { transform: scale(0.93); }
+        #btnUndo { background: #e2e8f0; color: #1f2937; }
         #btnReset { background: #ffffff; color: #1f2937; }
         #btnPlay { background: #fe2c55; color: #ffffff; }
         #msg {
@@ -91,16 +93,17 @@
         #btnNext { background: #22c55e; color: #052e16; font-size: 15px; padding: 10px 22px; }
         #hint {
             position: absolute;
-            bottom: 24px;
+            bottom: 20px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(0,0,0,0.4);
+            background: rgba(0,0,0,0.45);
             color: #fff;
-            padding: 7px 16px;
+            padding: 7px 14px;
             border-radius: 16px;
-            font-size: 13px;
+            font-size: 12px;
             pointer-events: none;
             white-space: nowrap;
+            text-align: center;
         }
     </style>
 </head>
@@ -110,6 +113,7 @@
     <div id="top-ui">
         <div class="badge">Nivel <span id="lvl-num">1</span></div>
         <div class="controls">
+            <button id="btnUndo">↶</button>
             <button id="btnReset">↺ Reiniciar</button>
             <button id="btnPlay">▶ Ir</button>
         </div>
@@ -120,7 +124,7 @@
         <button id="btnNext">Siguiente Nivel ➡</button>
     </div>
 
-    <div id="hint">Dibuja una línea negra para cruzar el puente</div>
+    <div id="hint">Apoya los extremos en los ladrillos (puntos rojos = anclaje)</div>
     <canvas id="gameCanvas"></canvas>
 </div>
 
@@ -131,27 +135,23 @@
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
 
-    let W = canvas.width = wrapper.clientWidth;
-    let H = canvas.height = wrapper.clientHeight;
+    const W = canvas.width = wrapper.clientWidth;
+    const H = canvas.height = wrapper.clientHeight;
 
-    // Generar textura de ladrillo gris en memoria (offscreen canvas)
+    // Textura de ladrillo gris
     function createBrickPattern() {
         const pCanvas = document.createElement('canvas');
         pCanvas.width = 64;
         pCanvas.height = 32;
         const pCtx = pCanvas.getContext('2d');
-
-        // Mortero
         pCtx.fillStyle = '#c4c8cc';
         pCtx.fillRect(0, 0, 64, 32);
 
         const drawBrick = (x, y, w, h, color) => {
             pCtx.fillStyle = color;
             pCtx.fillRect(x, y, w, h);
-            // Bisel superior claro
             pCtx.fillStyle = 'rgba(255,255,255,0.22)';
             pCtx.fillRect(x, y, w, 3);
-            // Bisel inferior oscuro
             pCtx.fillStyle = 'rgba(0,0,0,0.18)';
             pCtx.fillRect(x, y + h - 3, w, 3);
         };
@@ -161,25 +161,25 @@
         drawBrick(-15, 17, 30, 14, '#93979a');
         drawBrick(17, 17, 30, 14, '#a2a6a8');
         drawBrick(49, 17, 30, 14, '#8e9295');
-
         return ctx.createPattern(pCanvas, 'repeat');
     }
 
     const brickPattern = createBrickPattern();
 
     const engine = Engine.create();
-    engine.gravity.y = 1.0;
+    engine.gravity.y = 1.05;
+    engine.positionIterations = 10;
+    engine.velocityIterations = 8;
     const world = engine.world;
 
     let currentLevel = 0;
     let isDrawing = false;
     let isSimulating = false;
     let hasWon = false;
-    let rawPoints = [];
-    let currentStroke = [];
-    let allStrokes = [];
-    let bridgeBodies = [];
-    let platforms = [];
+
+    let currentPoints = [];
+    let strokesData = []; // { bodies: [], constraints: [], anchors: [] }
+    let platforms = [];   // { body, x, y, w, h, type }
     let carComposite = null;
     let chassis = null;
     let wheels = [];
@@ -187,40 +187,44 @@
     let goalX = 0;
     let goalY = 0;
 
+    // Niveles con objetos centrales para apoyar y reforzar
     function getLevels() {
         return [
             {
-                // Similar a la referencia: muro izq, muro der, bloque flotante en el centro
+                // Nivel 1: Bloque flotante de ladrillos en el medio (como tu captura)
                 platforms: [
-                    { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56 },
-                    { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56 },
-                    { x: W * 0.50, y: H * 0.62, w: 96, h: 48, floating: true }
+                    { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
+                    { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
+                    { x: W * 0.50, y: H * 0.60, w: 96, h: 48, type: 'block' }
                 ],
                 carX: W * 0.10,
-                carY: H * 0.44 - 30,
+                carY: H * 0.44 - 28,
                 goalX: W * 0.90,
                 goalY: H * 0.44
             },
             {
-                // Escalón hacia arriba
+                // Nivel 2: Dos pilares/vigas en medio + desnivel
                 platforms: [
-                    { x: W * 0.11, y: H * 0.78, w: W * 0.22, h: H * 0.48 },
-                    { x: W * 0.89, y: H * 0.66, w: W * 0.22, h: H * 0.68 }
+                    { x: W * 0.11, y: H * 0.76, w: W * 0.22, h: H * 0.52, type: 'wall' },
+                    { x: W * 0.89, y: H * 0.64, w: W * 0.22, h: H * 0.72, type: 'wall' },
+                    { x: W * 0.38, y: H * 0.58, w: 48, h: 24, type: 'beam' },
+                    { x: W * 0.62, y: H * 0.50, w: 48, h: 24, type: 'beam' }
                 ],
                 carX: W * 0.10,
-                carY: H * 0.54 - 30,
+                carY: H * 0.50 - 28,
                 goalX: W * 0.90,
-                goalY: H * 0.32
+                goalY: H * 0.28
             },
             {
-                // Obstáculo alto en medio
+                // Nivel 3: Bloque alto en el centro para hacer arco o puente colgante
                 platforms: [
-                    { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56 },
-                    { x: W * 0.50, y: H * 0.46, w: 48, h: 110, floating: true },
-                    { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56 }
+                    { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
+                    { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
+                    { x: W * 0.50, y: H * 0.28, w: 42, h: 42, type: 'anchorBox' },
+                    { x: W * 0.50, y: H * 0.65, w: 100, h: 32, type: 'block' }
                 ],
                 carX: W * 0.10,
-                carY: H * 0.44 - 30,
+                carY: H * 0.44 - 28,
                 goalX: W * 0.90,
                 goalY: H * 0.44
             }
@@ -230,9 +234,8 @@
     function loadLevel(idx) {
         World.clear(world);
         platforms = [];
-        bridgeBodies = [];
-        allStrokes = [];
-        currentStroke = [];
+        strokesData = [];
+        currentPoints = [];
         smokeParticles = [];
         isDrawing = false;
         isSimulating = false;
@@ -245,16 +248,16 @@
         document.getElementById('lvl-num').innerText = idx + 1;
         document.getElementById('msg').style.display = 'none';
         document.getElementById('btnPlay').style.display = 'inline-block';
+        document.getElementById('btnUndo').style.display = 'inline-block';
         document.getElementById('hint').style.display = 'block';
 
-        // Crear plataformas de ladrillo
         lvl.platforms.forEach(p => {
             const body = Bodies.rectangle(p.x, p.y, p.w, p.h, {
                 isStatic: true,
                 friction: 1.0,
                 restitution: 0.0
             });
-            platforms.push({ body, w: p.w, h: p.h, floating: !!p.floating });
+            platforms.push({ body, x: p.x, y: p.y, w: p.w, h: p.h, type: p.type });
             World.add(world, body);
         });
 
@@ -263,9 +266,9 @@
 
     function createCar(x, y) {
         const group = Body.nextGroup(true);
-        chassis = Bodies.rectangle(x, y, 58, 22, {
+        chassis = Bodies.rectangle(x, y, 56, 22, {
             collisionFilter: { group },
-            density: 0.0022,
+            density: 0.0045, // Más peso real para probar el puente
             friction: 0.4,
             isStatic: true
         });
@@ -273,31 +276,23 @@
         const wheelA = Bodies.circle(x - 19, y + 14, 11, {
             collisionFilter: { group },
             friction: 1.0,
-            density: 0.003,
+            density: 0.005,
             isStatic: true
         });
         const wheelB = Bodies.circle(x + 19, y + 14, 11, {
             collisionFilter: { group },
             friction: 1.0,
-            density: 0.003,
+            density: 0.005,
             isStatic: true
         });
 
         const axelA = Constraint.create({
-            bodyA: chassis,
-            pointA: { x: -19, y: 12 },
-            bodyB: wheelA,
-            stiffness: 0.4,
-            damping: 0.1,
-            length: 0
+            bodyA: chassis, pointA: { x: -19, y: 12 },
+            bodyB: wheelA, stiffness: 0.45, damping: 0.12, length: 0
         });
         const axelB = Constraint.create({
-            bodyA: chassis,
-            pointA: { x: 19, y: 12 },
-            bodyB: wheelB,
-            stiffness: 0.4,
-            damping: 0.1,
-            length: 0
+            bodyA: chassis, pointA: { x: 19, y: 12 },
+            bodyB: wheelB, stiffness: 0.45, damping: 0.12, length: 0
         });
 
         wheels = [wheelA, wheelB];
@@ -306,7 +301,20 @@
         World.add(world, carComposite);
     }
 
-    // --- Dibujo a mano alzada ---
+    // Comprobar si un punto está cerca de una plataforma/objeto para anclarlo
+    function findNearestPlatform(pt, threshold = 22) {
+        for (const p of platforms) {
+            const left = p.x - p.w / 2 - threshold;
+            const right = p.x + p.w / 2 + threshold;
+            const top = p.y - p.h / 2 - threshold;
+            const bottom = p.y + p.h / 2 + threshold;
+            if (pt.x >= left && pt.x <= right && pt.y >= top && pt.y <= bottom) {
+                return p.body;
+            }
+        }
+        return null;
+    }
+
     function getPos(e) {
         const rect = canvas.getBoundingClientRect();
         const cx = e.touches ? e.touches[0].clientX : e.clientX;
@@ -317,43 +325,100 @@
     function startDraw(e) {
         if (isSimulating || hasWon) return;
         isDrawing = true;
-        rawPoints = [getPos(e)];
-        currentStroke = [...rawPoints];
+        currentPoints = [getPos(e)];
         document.getElementById('hint').style.display = 'none';
     }
 
     function moveDraw(e) {
         if (!isDrawing || isSimulating) return;
         const p = getPos(e);
-        const last = rawPoints[rawPoints.length - 1];
-        if (Math.hypot(p.x - last.x, p.y - last.y) >= 10) {
-            rawPoints.push(p);
-            currentStroke.push(p);
+        const last = currentPoints[currentPoints.length - 1];
+        if (Math.hypot(p.x - last.x, p.y - last.y) >= 18) {
+            currentPoints.push(p);
         }
     }
 
     function endDraw() {
         if (!isDrawing) return;
         isDrawing = false;
-        if (currentStroke.length >= 2) {
-            allStrokes.push([...currentStroke]);
-            // Convertir la línea en segmentos físicos sólidos
-            for (let i = 0; i < currentStroke.length - 1; i++) {
-                const a = currentStroke[i];
-                const b = currentStroke[i + 1];
-                const len = Math.hypot(b.x - a.x, b.y - a.y);
-                const angle = Math.atan2(b.y - a.y, b.x - a.x);
-                const seg = Bodies.rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, len + 4, 7, {
-                    angle,
-                    isStatic: true,
-                    friction: 1.0,
-                    restitution: 0.0
+        if (currentPoints.length < 2) {
+            currentPoints = [];
+            return;
+        }
+
+        const segBodies = [];
+        const segConstraints = [];
+        const anchors = [];
+        const bridgeGroup = Body.nextGroup(true); // Evita que los tramos de la misma línea choquen entre sí
+
+        // 1. Crear cada segmento dinámico (estático hasta pulsar Ir)
+        for (let i = 0; i < currentPoints.length - 1; i++) {
+            const a = currentPoints[i];
+            const b = currentPoints[i + 1];
+            const len = Math.hypot(b.x - a.x, b.y - a.y);
+            const angle = Math.atan2(b.y - a.y, b.x - a.x);
+
+            const seg = Bodies.rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, len + 4, 8, {
+                angle,
+                isStatic: true,
+                friction: 1.0,
+                density: 0.0028,
+                collisionFilter: { group: bridgeGroup }
+            });
+            segBodies.push(seg);
+            World.add(world, seg);
+
+            // 2. Verificar si este tramo toca un muro/objeto para anclarlo
+            const hitPlatformStart = findNearestPlatform(a, 18);
+            if (hitPlatformStart && (i === 0 || i % 2 === 0)) {
+                const pin = Constraint.create({
+                    bodyA: seg,
+                    pointA: { x: -Math.cos(angle) * (len / 2), y: -Math.sin(angle) * (len / 2) },
+                    pointB: { x: a.x, y: a.y },
+                    stiffness: 0.95,
+                    length: 0
                 });
-                bridgeBodies.push(seg);
-                World.add(world, seg);
+                segConstraints.push(pin);
+                anchors.push({ x: a.x, y: a.y });
+                World.add(world, pin);
+            }
+
+            const hitPlatformEnd = findNearestPlatform(b, 18);
+            if (hitPlatformEnd && i === currentPoints.length - 2) {
+                const pin = Constraint.create({
+                    bodyA: seg,
+                    pointA: { x: Math.cos(angle) * (len / 2), y: Math.sin(angle) * (len / 2) },
+                    pointB: { x: b.x, y: b.y },
+                    stiffness: 0.95,
+                    length: 0
+                });
+                segConstraints.push(pin);
+                anchors.push({ x: b.x, y: b.y });
+                World.add(world, pin);
             }
         }
-        currentStroke = [];
+
+        // 3. Unir segmentos consecutivos con articulaciones rígidas
+        for (let i = 0; i < segBodies.length - 1; i++) {
+            const bA = segBodies[i];
+            const bB = segBodies[i + 1];
+            const pt = currentPoints[i + 1];
+
+            const joint = Constraint.create({
+                bodyA: bA,
+                pointA: { x: pt.x - bA.position.x, y: pt.y - bA.position.y },
+                bodyB: bB,
+                pointB: { x: pt.x - bB.position.x, y: pt.y - bB.position.y },
+                stiffness: 0.92,
+                damping: 0.1,
+                length: 0
+            });
+            segConstraints.push(joint);
+            World.add(world, joint);
+        }
+
+        strokesData.push({ bodies: segBodies, constraints: segConstraints, anchors });
+        currentPoints = [];
     }
 
     canvas.addEventListener('mousedown', startDraw);
@@ -363,12 +428,27 @@
     canvas.addEventListener('touchmove', (e) => { e.preventDefault(); moveDraw(e); }, { passive: false });
     window.addEventListener('touchend', endDraw);
 
-    // --- Botones ---
+    // Botones
+    document.getElementById('btnUndo').addEventListener('click', () => {
+        if (isSimulating || strokesData.length === 0) return;
+        const last = strokesData.pop();
+        last.bodies.forEach(b => World.remove(world, b));
+        last.constraints.forEach(c => World.remove(world, c));
+    });
+
     document.getElementById('btnPlay').addEventListener('click', () => {
         if (isSimulating) return;
         isSimulating = true;
         document.getElementById('btnPlay').style.display = 'none';
+        document.getElementById('btnUndo').style.display = 'none';
         document.getElementById('hint').style.display = 'none';
+
+        // Liberar físicas del puente (¡si no está anclado se caerá!)
+        strokesData.forEach(s => {
+            s.bodies.forEach(b => Body.setStatic(b, false));
+        });
+
+        // Liberar físicas del auto
         carComposite.bodies.forEach(b => Body.setStatic(b, false));
     });
 
@@ -378,39 +458,104 @@
         loadLevel(currentLevel);
     });
 
-    // --- Dibujar elementos con estilo de la referencia ---
-    function drawBricks(p) {
+    // --- Renderizado ---
+    function drawPlatform(p) {
         const pos = p.body.position;
         ctx.save();
         ctx.translate(pos.x, pos.y);
-        ctx.fillStyle = brickPattern;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
 
-        // Sombra lateral 3D para los bloques
-        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        if (p.floating) {
-            ctx.fillStyle = 'rgba(0,0,0,0.18)';
-            ctx.fillRect(-p.w / 2, p.h / 2 - 4, p.w, 4);
+        if (p.type === 'beam') {
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        } else if (p.type === 'anchorBox') {
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.strokeStyle = '#7f1d1d';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            // Perno central
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(0, 0, 6, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = brickPattern;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            if (p.type === 'block') {
+                ctx.fillStyle = 'rgba(0,0,0,0.18)';
+                ctx.fillRect(-p.w / 2, p.h / 2 - 4, p.w, 4);
+            }
         }
         ctx.restore();
     }
 
     function drawFlag() {
-        // Mástil negro
         ctx.fillStyle = '#1f2937';
         ctx.fillRect(goalX - 3, goalY - 95, 6, 95);
-        // Bandera roja rectangular
         ctx.fillStyle = '#ef1a1a';
         ctx.fillRect(goalX + 3, goalY - 95, 42, 30);
+    }
+
+    function drawBridge() {
+        // Dibujar segmentos físicos ya creados
+        strokesData.forEach(s => {
+            s.bodies.forEach(b => {
+                ctx.save();
+                ctx.translate(b.position.x, b.position.y);
+                ctx.rotate(b.angle);
+                ctx.fillStyle = '#09090b';
+                ctx.fillRect(-b.bounds.max.x + b.bounds.min.x, -4, 0, 0); // dummy
+                const v = b.vertices;
+                ctx.restore();
+
+                ctx.beginPath();
+                ctx.moveTo(v[0].x, v[0].y);
+                for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y);
+                ctx.closePath();
+                ctx.fillStyle = '#09090b';
+                ctx.fill();
+            });
+
+            // Dibujar puntos rojos de anclaje
+            s.anchors.forEach(a => {
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            });
+        });
+
+        // Trazo en progreso
+        if (currentPoints.length > 1) {
+            ctx.save();
+            ctx.strokeStyle = '#09090b';
+            ctx.lineWidth = 8;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(currentPoints[0].x, currentPoints[0].y);
+            for (let i = 1; i < currentPoints.length; i++) {
+                ctx.lineTo(currentPoints[i].x, currentPoints[i].y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
     }
 
     function drawSmoke() {
         if (chassis && Math.random() < (isSimulating ? 0.45 : 0.15)) {
             smokeParticles.push({
-                x: chassis.position.x - 32 * Math.cos(chassis.angle),
-                y: chassis.position.y - 32 * Math.sin(chassis.angle) + 8,
+                x: chassis.position.x - 30 * Math.cos(chassis.angle),
+                y: chassis.position.y - 30 * Math.sin(chassis.angle) + 8,
                 r: 5 + Math.random() * 5,
                 alpha: 0.85
             });
@@ -421,9 +566,8 @@
             s.y -= 0.4;
             s.r += 0.15;
             s.alpha -= 0.025;
-            if (s.alpha <= 0) {
-                smokeParticles.splice(i, 1);
-            } else {
+            if (s.alpha <= 0) smokeParticles.splice(i, 1);
+            else {
                 ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
                 ctx.beginPath();
                 ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -433,7 +577,6 @@
     }
 
     function drawCar() {
-        // Chasis rojo compacto (estilo hatchback)
         ctx.save();
         ctx.translate(chassis.position.x, chassis.position.y);
         ctx.rotate(chassis.angle);
@@ -442,35 +585,31 @@
         ctx.strokeStyle = '#7f1d1d';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(-29, 8);
-        ctx.lineTo(-27, -6);
-        ctx.quadraticCurveTo(-20, -24, -4, -24);
-        ctx.lineTo(12, -23);
-        ctx.quadraticCurveTo(22, -20, 26, -6);
-        ctx.quadraticCurveTo(32, -2, 30, 8);
+        ctx.moveTo(-28, 8);
+        ctx.lineTo(-26, -6);
+        ctx.quadraticCurveTo(-19, -23, -4, -23);
+        ctx.lineTo(11, -22);
+        ctx.quadraticCurveTo(21, -19, 25, -6);
+        ctx.quadraticCurveTo(31, -2, 29, 8);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
 
-        // Ventanilla
         ctx.fillStyle = '#bae6fd';
         ctx.beginPath();
-        ctx.moveTo(-18, -6);
-        ctx.quadraticCurveTo(-14, -18, -2, -18);
-        ctx.lineTo(10, -17);
-        ctx.quadraticCurveTo(16, -15, 19, -6);
+        ctx.moveTo(-17, -6);
+        ctx.quadraticCurveTo(-13, -17, -2, -17);
+        ctx.lineTo(9, -16);
+        ctx.quadraticCurveTo(15, -14, 18, -6);
         ctx.closePath();
         ctx.fill();
 
-        // Faro delantero
         ctx.fillStyle = '#fef08a';
         ctx.beginPath();
-        ctx.arc(25, -1, 3.5, 0, Math.PI * 2);
+        ctx.arc(24, -1, 3.5, 0, Math.PI * 2);
         ctx.fill();
-
         ctx.restore();
 
-        // Ruedas
         wheels.forEach(w => {
             ctx.save();
             ctx.translate(w.position.x, w.position.y);
@@ -493,39 +632,17 @@
         });
     }
 
-    function drawStrokes() {
-        ctx.save();
-        ctx.strokeStyle = '#09090b';
-        ctx.lineWidth = 7;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        const renderPath = (pts) => {
-            if (pts.length < 2) return;
-            ctx.beginPath();
-            ctx.moveTo(pts[0].x, pts[0].y);
-            for (let i = 1; i < pts.length; i++) {
-                ctx.lineTo(pts[i].x, pts[i].y);
-            }
-            ctx.stroke();
-        };
-
-        allStrokes.forEach(renderPath);
-        if (currentStroke.length > 1) renderPath(currentStroke);
-        ctx.restore();
-    }
-
     function loop() {
         Engine.update(engine, 1000 / 60);
 
         if (isSimulating && !hasWon) {
             wheels.forEach(w => {
                 if (w.angularVelocity < 0.34) {
-                    Body.setAngularVelocity(w, w.angularVelocity + 0.028);
+                    Body.setAngularVelocity(w, w.angularVelocity + 0.03);
                 }
             });
 
-            if (Math.abs(chassis.position.x - goalX) < 34 && chassis.position.y < goalY + 20) {
+            if (Math.abs(chassis.position.x - goalX) < 34 && chassis.position.y < goalY + 25) {
                 hasWon = true;
                 document.getElementById('msg-title').innerText =
                     currentLevel === 2 ? '¡Completaste todos!' : '¡Nivel Superado!';
@@ -541,8 +658,8 @@
 
         ctx.clearRect(0, 0, W, H);
         drawFlag();
-        platforms.forEach(drawBricks);
-        drawStrokes();
+        platforms.forEach(drawPlatform);
+        drawBridge();
         drawSmoke();
         drawCar();
 
