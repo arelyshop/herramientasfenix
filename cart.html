@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Draw Bridge Puzzle - Metal & Físicas Rígidas</title>
+    <title>Draw Bridge Puzzle - Vigas Rígidas (Sin Pegamento)</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -96,7 +96,7 @@
             bottom: 20px;
             left: 50%;
             transform: translateX(-50%);
-            background: rgba(0,0,0,0.45);
+            background: rgba(0,0,0,0.5);
             color: #fff;
             padding: 7px 14px;
             border-radius: 16px;
@@ -124,7 +124,7 @@
         <button id="btnNext">Siguiente Nivel ➡</button>
     </div>
 
-    <div id="hint">Las vigas solo se sueldan si tocan ladrillos o bloques</div>
+    <div id="hint">Cada trazo es una viga recta rígida (sin pegamento)</div>
     <canvas id="gameCanvas"></canvas>
 </div>
 
@@ -167,11 +167,9 @@
     const brickPattern = createBrickPattern();
 
     const engine = Engine.create();
-    engine.gravity.y = 1.05;
-    // Mayor precisión en las uniones para simular metal rígido
-    engine.positionIterations = 14;
+    engine.gravity.y = 1.1;
+    engine.positionIterations = 12;
     engine.velocityIterations = 10;
-    engine.constraintIterations = 10;
     const world = engine.world;
 
     let currentLevel = 0;
@@ -179,9 +177,10 @@
     let isSimulating = false;
     let hasWon = false;
 
-    let currentPoints = [];
-    let strokesData = [];
-    let platforms = [];
+    let startPt = null;
+    let currentPt = null;
+    let beams = [];     // { body, len, thickness }
+    let platforms = []; // { body, x, y, w, h, type }
     let carComposite = null;
     let chassis = null;
     let wheels = [];
@@ -192,6 +191,7 @@
     function getLevels() {
         return [
             {
+                // Nivel 1: Bloque flotante en el centro para apoyar vigas o hacer tope
                 platforms: [
                     { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
@@ -203,11 +203,12 @@
                 goalY: H * 0.44
             },
             {
+                // Nivel 2: Dos apoyos intermedios + desnivel
                 platforms: [
                     { x: W * 0.11, y: H * 0.76, w: W * 0.22, h: H * 0.52, type: 'wall' },
                     { x: W * 0.89, y: H * 0.64, w: W * 0.22, h: H * 0.72, type: 'wall' },
-                    { x: W * 0.38, y: H * 0.58, w: 48, h: 24, type: 'beam' },
-                    { x: W * 0.62, y: H * 0.50, w: 48, h: 24, type: 'beam' }
+                    { x: W * 0.38, y: H * 0.60, w: 52, h: 24, type: 'beam' },
+                    { x: W * 0.62, y: H * 0.52, w: 52, h: 24, type: 'beam' }
                 ],
                 carX: W * 0.10,
                 carY: H * 0.50 - 28,
@@ -215,11 +216,11 @@
                 goalY: H * 0.28
             },
             {
+                // Nivel 3: Columna/tope central para encajar y sostener estructuras
                 platforms: [
                     { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
-                    { x: W * 0.50, y: H * 0.28, w: 42, h: 42, type: 'anchorBox' },
-                    { x: W * 0.50, y: H * 0.65, w: 100, h: 32, type: 'block' }
+                    { x: W * 0.50, y: H * 0.58, w: 36, h: 120, type: 'block' }
                 ],
                 carX: W * 0.10,
                 carY: H * 0.44 - 28,
@@ -232,9 +233,10 @@
     function loadLevel(idx) {
         World.clear(world);
         platforms = [];
-        strokesData = [];
-        currentPoints = [];
+        beams = [];
         smokeParticles = [];
+        startPt = null;
+        currentPt = null;
         isDrawing = false;
         isSimulating = false;
         hasWon = false;
@@ -252,7 +254,7 @@
         lvl.platforms.forEach(p => {
             const body = Bodies.rectangle(p.x, p.y, p.w, p.h, {
                 isStatic: true,
-                friction: 1.0,
+                friction: 0.95,
                 restitution: 0.0
             });
             platforms.push({ body, x: p.x, y: p.y, w: p.w, h: p.h, type: p.type });
@@ -266,7 +268,7 @@
         const group = Body.nextGroup(true);
         chassis = Bodies.rectangle(x, y, 56, 22, {
             collisionFilter: { group },
-            density: 0.0048,
+            density: 0.004,
             friction: 0.4,
             isStatic: true
         });
@@ -274,13 +276,13 @@
         const wheelA = Bodies.circle(x - 19, y + 14, 11, {
             collisionFilter: { group },
             friction: 1.0,
-            density: 0.0055,
+            density: 0.005,
             isStatic: true
         });
         const wheelB = Bodies.circle(x + 19, y + 14, 11, {
             collisionFilter: { group },
             friction: 1.0,
-            density: 0.0055,
+            density: 0.005,
             isStatic: true
         });
 
@@ -299,20 +301,6 @@
         World.add(world, carComposite);
     }
 
-    // Detección ESTRICTA: el punto debe tocar o estar pegado (<= 6px) a una superficie sólida
-    function isTouchingSolidSurface(pt, tolerance = 6) {
-        for (const p of platforms) {
-            const left = p.x - p.w / 2 - tolerance;
-            const right = p.x + p.w / 2 + tolerance;
-            const top = p.y - p.h / 2 - tolerance;
-            const bottom = p.y + p.h / 2 + tolerance;
-            if (pt.x >= left && pt.x <= right && pt.y >= top && pt.y <= bottom) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     function getPos(e) {
         const rect = canvas.getBoundingClientRect();
         const cx = e.touches ? e.touches[0].clientX : e.clientX;
@@ -323,116 +311,48 @@
     function startDraw(e) {
         if (isSimulating || hasWon) return;
         isDrawing = true;
-        currentPoints = [getPos(e)];
+        startPt = getPos(e);
+        currentPt = startPt;
         document.getElementById('hint').style.display = 'none';
     }
 
     function moveDraw(e) {
         if (!isDrawing || isSimulating) return;
-        const p = getPos(e);
-        const last = currentPoints[currentPoints.length - 1];
-        if (Math.hypot(p.x - last.x, p.y - last.y) >= 20) {
-            currentPoints.push(p);
-        }
+        currentPt = getPos(e);
     }
 
     function endDraw() {
         if (!isDrawing) return;
         isDrawing = false;
-        if (currentPoints.length < 2) {
-            currentPoints = [];
-            return;
-        }
+        if (!startPt || !currentPt) return;
 
-        const segBodies = [];
-        const segConstraints = [];
-        const anchors = [];
-        const bridgeGroup = Body.nextGroup(true);
+        const dx = currentPt.x - startPt.x;
+        const dy = currentPt.y - startPt.y;
+        const len = Math.hypot(dx, dy);
 
-        // 1. Crear tramos metálicos
-        for (let i = 0; i < currentPoints.length - 1; i++) {
-            const a = currentPoints[i];
-            const b = currentPoints[i + 1];
-            const len = Math.hypot(b.x - a.x, b.y - a.y);
-            const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        // Solo crear la viga si mide al menos 18px
+        if (len >= 18) {
+            const angle = Math.atan2(dy, dx);
+            const midX = (startPt.x + currentPt.x) / 2;
+            const midY = (startPt.y + currentPt.y) / 2;
+            const thickness = 11;
 
-            const seg = Bodies.rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, len + 5, 9, {
+            // Viga recta de acero 100% rígida, SIN anclajes adhesivos (solo colisión y fricción)
+            const beamBody = Bodies.rectangle(midX, midY, len, thickness, {
                 angle,
-                isStatic: true,
-                friction: 1.0,
-                restitution: 0.0,
-                density: 0.008, // Más pesado/denso como metal
-                collisionFilter: { group: bridgeGroup }
+                isStatic: true,     // Se mantiene mientras construyes; cae al pulsar "Ir"
+                density: 0.012,     // Peso de metal real
+                friction: 0.85,     // Agarre realista contra ladrillos y otras vigas
+                frictionStatic: 1.0,
+                restitution: 0.02
             });
-            segBodies.push(seg);
-            World.add(world, seg);
 
-            // Anclar SOLO si el punto toca realmente un sólido (muro o bloque)
-            if (isTouchingSolidSurface(a, 6)) {
-                const pin = Constraint.create({
-                    bodyA: seg,
-                    pointA: { x: a.x - seg.position.x, y: a.y - seg.position.y },
-                    pointB: { x: a.x, y: a.y },
-                    stiffness: 1.0,
-                    length: 0
-                });
-                segConstraints.push(pin);
-                anchors.push({ x: a.x, y: a.y });
-                World.add(world, pin);
-            }
-
-            if (i === currentPoints.length - 2 && isTouchingSolidSurface(b, 6)) {
-                const pin = Constraint.create({
-                    bodyA: seg,
-                    pointA: { x: b.x - seg.position.x, y: b.y - seg.position.y },
-                    pointB: { x: b.x, y: b.y },
-                    stiffness: 1.0,
-                    length: 0
-                });
-                segConstraints.push(pin);
-                anchors.push({ x: b.x, y: b.y });
-                World.add(world, pin);
-            }
+            beams.push({ body: beamBody, len, thickness });
+            World.add(world, beamBody);
         }
 
-        // 2. Uniones rígidas entre tramos consecutivos (soldadura metálica)
-        for (let i = 0; i < segBodies.length - 1; i++) {
-            const bA = segBodies[i];
-            const bB = segBodies[i + 1];
-            const pt = currentPoints[i + 1];
-
-            const joint = Constraint.create({
-                bodyA: bA,
-                pointA: { x: pt.x - bA.position.x, y: pt.y - bA.position.y },
-                bodyB: bB,
-                pointB: { x: pt.x - bB.position.x, y: pt.y - bB.position.y },
-                stiffness: 1.0,
-                damping: 0.05,
-                length: 0
-            });
-            segConstraints.push(joint);
-            World.add(world, joint);
-
-            // 3. Refuerzo de rigidez (amarre cruzado entre i e i+2 para evitar efecto "cuerda blanda")
-            if (i < segBodies.length - 2) {
-                const bC = segBodies[i + 2];
-                const dist = Math.hypot(bC.position.x - bA.position.x, bC.position.y - bA.position.y);
-                const brace = Constraint.create({
-                    bodyA: bA,
-                    pointA: { x: 0, y: 0 },
-                    bodyB: bC,
-                    pointB: { x: 0, y: 0 },
-                    stiffness: 0.95,
-                    damping: 0.08,
-                    length: dist
-                });
-                segConstraints.push(brace);
-                World.add(world, brace);
-            }
-        }
-
-        strokesData.push({ bodies: segBodies, constraints: segConstraints, anchors });
-        currentPoints = [];
+        startPt = null;
+        currentPt = null;
     }
 
     canvas.addEventListener('mousedown', startDraw);
@@ -443,10 +363,9 @@
     window.addEventListener('touchend', endDraw);
 
     document.getElementById('btnUndo').addEventListener('click', () => {
-        if (isSimulating || strokesData.length === 0) return;
-        const last = strokesData.pop();
-        last.bodies.forEach(b => World.remove(world, b));
-        last.constraints.forEach(c => World.remove(world, c));
+        if (isSimulating || beams.length === 0) return;
+        const last = beams.pop();
+        World.remove(world, last.body);
     });
 
     document.getElementById('btnPlay').addEventListener('click', () => {
@@ -456,10 +375,8 @@
         document.getElementById('btnUndo').style.display = 'none';
         document.getElementById('hint').style.display = 'none';
 
-        // Liberar físicas: sin anclaje en sólido, cae por completo
-        strokesData.forEach(s => {
-            s.bodies.forEach(b => Body.setStatic(b, false));
-        });
+        // Activar gravedad y colisión en TODAS las vigas metálicas y el auto
+        beams.forEach(b => Body.setStatic(b.body, false));
         carComposite.bodies.forEach(b => Body.setStatic(b, false));
     });
 
@@ -481,16 +398,6 @@
             ctx.strokeStyle = '#cbd5e1';
             ctx.lineWidth = 2;
             ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        } else if (p.type === 'anchorBox') {
-            ctx.fillStyle = '#dc2626';
-            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-            ctx.strokeStyle = '#7f1d1d';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
-            ctx.fillStyle = '#fef08a';
-            ctx.beginPath();
-            ctx.arc(0, 0, 6, 0, Math.PI * 2);
-            ctx.fill();
         } else {
             ctx.fillStyle = brickPattern;
             ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
@@ -512,56 +419,52 @@
         ctx.fillRect(goalX + 3, goalY - 95, 42, 30);
     }
 
-    function drawBridge() {
-        strokesData.forEach(s => {
-            // Vigas con acabado metálico
-            s.bodies.forEach(b => {
-                const v = b.vertices;
-                ctx.beginPath();
-                ctx.moveTo(v[0].x, v[0].y);
-                for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y);
-                ctx.closePath();
-                ctx.fillStyle = '#334155'; // Gris acero oscuro
-                ctx.fill();
-                ctx.strokeStyle = '#94a3b8'; // Borde metálico claro
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-            });
+    function drawMetalBeams() {
+        beams.forEach(item => {
+            const b = item.body;
+            ctx.save();
+            ctx.translate(b.position.x, b.position.y);
+            ctx.rotate(b.angle);
 
-            // Pernos/anclajes solo donde tocó un sólido
-            s.anchors.forEach(a => {
-                ctx.fillStyle = '#ef4444';
-                ctx.beginPath();
-                ctx.arc(a.x, a.y, 5, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#f8fafc';
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-            });
+            // Cuerpo de acero
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(-item.len / 2, -item.thickness / 2, item.len, item.thickness);
+
+            // Brillo metálico superior
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(-item.len / 2, -item.thickness / 2, item.len, 3);
+
+            // Borde oscuro inferior
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(-item.len / 2, -item.thickness / 2, item.len, item.thickness);
+
+            // Remaches en los extremos (solo estéticos de la viga, NO son anclajes)
+            ctx.fillStyle = '#cbd5e1';
+            ctx.beginPath();
+            ctx.arc(-item.len / 2 + 6, 0, 2, 0, Math.PI * 2);
+            ctx.arc(item.len / 2 - 6, 0, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
         });
 
-        // Previsualización del trazo en progreso
-        if (currentPoints.length > 1) {
-            ctx.save();
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 9;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(currentPoints[0].x, currentPoints[0].y);
-            for (let i = 1; i < currentPoints.length; i++) {
-                ctx.lineTo(currentPoints[i].x, currentPoints[i].y);
-            }
-            ctx.stroke();
+        // Línea guía recta mientras arrastras
+        if (isDrawing && startPt && currentPt) {
+            const dx = currentPt.x - startPt.x;
+            const dy = currentPt.y - startPt.y;
+            const len = Math.hypot(dx, dy);
+            const angle = Math.atan2(dy, dx);
 
-            // Mostrar punto verde/rojo en tiempo real si el cursor toca sólido
-            const lastPt = currentPoints[currentPoints.length - 1];
-            if (isTouchingSolidSurface(lastPt, 6)) {
-                ctx.fillStyle = '#22c55e';
-                ctx.beginPath();
-                ctx.arc(lastPt.x, lastPt.y, 6, 0, Math.PI * 2);
-                ctx.fill();
-            }
+            ctx.save();
+            ctx.translate((startPt.x + currentPt.x) / 2, (startPt.y + currentPt.y) / 2);
+            ctx.rotate(angle);
+            ctx.fillStyle = 'rgba(51, 65, 85, 0.75)';
+            ctx.fillRect(-len / 2, -5.5, len, 11);
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 5]);
+            ctx.strokeRect(-len / 2, -5.5, len, 11);
             ctx.restore();
         }
     }
@@ -674,7 +577,7 @@
         ctx.clearRect(0, 0, W, H);
         drawFlag();
         platforms.forEach(drawPlatform);
-        drawBridge();
+        drawMetalBeams();
         drawSmoke();
         drawCar();
 
