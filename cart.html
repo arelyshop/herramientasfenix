@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Draw Bridge Puzzle - Uniones Magnéticas</title>
+    <title>Draw Bridge Puzzle - Estructura Metálica Sólida</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -124,7 +124,7 @@
         <button id="btnNext">Siguiente Nivel ➡</button>
     </div>
 
-    <div id="hint">Une extremos de vigas para crear anclajes magnéticos</div>
+    <div id="hint">Las vigas unidas se sueldan en una estructura rígida</div>
     <canvas id="gameCanvas"></canvas>
 </div>
 
@@ -167,25 +167,30 @@
     const brickPattern = createBrickPattern();
 
     const engine = Engine.create();
-    engine.gravity.y = 1.1;
+    engine.gravity.y = 1.05;
     engine.positionIterations = 16;
     engine.velocityIterations = 10;
-    engine.constraintIterations = 12;
     const world = engine.world;
 
     let currentLevel = 0;
     let isDrawing = false;
     let isSimulating = false;
+    let carReleased = false;
+    let settleTimer = null;
     let hasWon = false;
 
     let startPt = null;
     let currentPt = null;
     let snapPreview = null;
 
-    // beams: { body, len, thickness, localA, localB, worldA(), worldB() }
-    let beams = [];
-    // joints: { constraint, bodyA, localA, bodyB, localB }
-    let joints = [];
+    // Mientras se dibuja: guardamos la geometría pura de cada viga
+    // beamDefs: { id, x1, y1, x2, y2, len, angle, thickness }
+    let beamDefs = [];
+    // Nodos magnéticos detectados: { x, y }
+    let weldNodes = [];
+    // Cuerpos compuestos activos durante la simulación
+    let rigidStructures = [];
+
     let platforms = [];
     let carComposite = null;
     let chassis = null;
@@ -236,16 +241,19 @@
     }
 
     function loadLevel(idx) {
+        if (settleTimer) clearTimeout(settleTimer);
         World.clear(world);
         platforms = [];
-        beams = [];
-        joints = [];
+        beamDefs = [];
+        weldNodes = [];
+        rigidStructures = [];
         smokeParticles = [];
         startPt = null;
         currentPt = null;
         snapPreview = null;
         isDrawing = false;
         isSimulating = false;
+        carReleased = false;
         hasWon = false;
 
         const lvl = getLevels()[idx];
@@ -261,7 +269,8 @@
         lvl.platforms.forEach(p => {
             const body = Bodies.rectangle(p.x, p.y, p.w, p.h, {
                 isStatic: true,
-                friction: 0.95,
+                friction: 1.0,
+                frictionStatic: 1.0,
                 restitution: 0.0
             });
             platforms.push({ body, x: p.x, y: p.y, w: p.w, h: p.h, type: p.type });
@@ -275,7 +284,7 @@
         const group = Body.nextGroup(true);
         chassis = Bodies.rectangle(x, y, 56, 22, {
             collisionFilter: { group },
-            density: 0.004,
+            density: 0.003,
             friction: 0.4,
             isStatic: true
         });
@@ -283,23 +292,23 @@
         const wheelA = Bodies.circle(x - 19, y + 14, 11, {
             collisionFilter: { group },
             friction: 1.0,
-            density: 0.005,
+            density: 0.0038,
             isStatic: true
         });
         const wheelB = Bodies.circle(x + 19, y + 14, 11, {
             collisionFilter: { group },
             friction: 1.0,
-            density: 0.005,
+            density: 0.0038,
             isStatic: true
         });
 
         const axelA = Constraint.create({
             bodyA: chassis, pointA: { x: -19, y: 12 },
-            bodyB: wheelA, stiffness: 0.5, damping: 0.12, length: 0
+            bodyB: wheelA, stiffness: 0.55, damping: 0.15, length: 0
         });
         const axelB = Constraint.create({
             bodyA: chassis, pointA: { x: 19, y: 12 },
-            bodyB: wheelB, stiffness: 0.5, damping: 0.12, length: 0
+            bodyB: wheelB, stiffness: 0.55, damping: 0.15, length: 0
         });
 
         wheels = [wheelA, wheelB];
@@ -308,38 +317,43 @@
         World.add(world, carComposite);
     }
 
-    // Obtener la posición mundial exacta de un extremo local de una viga
-    function getWorldPoint(body, localPt) {
-        const cos = Math.cos(body.angle);
-        const sin = Math.sin(body.angle);
-        return {
-            x: body.position.x + localPt.x * cos - localPt.y * sin,
-            y: body.position.y + localPt.x * sin + localPt.y * cos
-        };
-    }
-
-    // Buscar el punto magnético de anclaje más cercano entre vigas metálicas
     function findSnapPoint(pt) {
         let best = null;
         let minDist = SNAP_RADIUS;
 
-        for (const item of beams) {
-            const pA = getWorldPoint(item.body, item.localA);
-            const pB = getWorldPoint(item.body, item.localB);
-
-            const dA = Math.hypot(pt.x - pA.x, pt.y - pA.y);
-            if (dA < minDist) {
-                minDist = dA;
-                best = { x: pA.x, y: pA.y, beam: item, localPt: item.localA };
+        for (const b of beamDefs) {
+            const d1 = Math.hypot(pt.x - b.x1, pt.y - b.y1);
+            if (d1 < minDist) {
+                minDist = d1;
+                best = { x: b.x1, y: b.y1 };
             }
-
-            const dB = Math.hypot(pt.x - pB.x, pt.y - pB.y);
-            if (dB < minDist) {
-                minDist = dB;
-                best = { x: pB.x, y: pB.y, beam: item, localPt: item.localB };
+            const d2 = Math.hypot(pt.x - b.x2, pt.y - b.y2);
+            if (d2 < minDist) {
+                minDist = d2;
+                best = { x: b.x2, y: b.y2 };
             }
         }
         return best;
+    }
+
+    function recomputeWeldNodes() {
+        weldNodes = [];
+        for (let i = 0; i < beamDefs.length; i++) {
+            for (let j = i + 1; j < beamDefs.length; j++) {
+                const a = beamDefs[i];
+                const b = beamDefs[j];
+                const ptsA = [{ x: a.x1, y: a.y1 }, { x: a.x2, y: a.y2 }];
+                const ptsB = [{ x: b.x1, y: b.y1 }, { x: b.x2, y: b.y2 }];
+                for (const pa of ptsA) {
+                    for (const pb of ptsB) {
+                        if (Math.hypot(pa.x - pb.x, pa.y - pb.y) < 3) {
+                            const exists = weldNodes.some(n => Math.hypot(n.x - pa.x, n.y - pa.y) < 3);
+                            if (!exists) weldNodes.push({ x: pa.x, y: pa.y });
+                        }
+                    }
+                }
+            }
+        }
     }
 
     function getPos(e) {
@@ -378,64 +392,17 @@
         const len = Math.hypot(dx, dy);
 
         if (len >= 18) {
-            const angle = Math.atan2(dy, dx);
-            const midX = (startPt.x + currentPt.x) / 2;
-            const midY = (startPt.y + currentPt.y) / 2;
-            const thickness = 11;
-
-            // Viga de acero 100% rígida
-            const beamBody = Bodies.rectangle(midX, midY, len, thickness, {
-                angle,
-                isStatic: true,
-                density: 0.012,
-                friction: 0.85,
-                frictionStatic: 1.0,
-                restitution: 0.02
-            });
-
-            const newBeam = {
-                body: beamBody,
+            beamDefs.push({
+                id: Math.random().toString(36).slice(2),
+                x1: startPt.x,
+                y1: startPt.y,
+                x2: currentPt.x,
+                y2: currentPt.y,
                 len,
-                thickness,
-                localA: { x: -len / 2, y: 0 },
-                localB: { x: len / 2, y: 0 }
-            };
-
-            // Buscar si los extremos coinciden magnéticamente con otras vigas metálicas
-            const snapStart = findSnapPoint(startPt);
-            const snapEnd = findSnapPoint(currentPt);
-
-            beams.push(newBeam);
-            World.add(world, beamBody);
-
-            // Crear unión magnética rígida entre metales (NO con paredes)
-            if (snapStart) {
-                const c = Constraint.create({
-                    bodyA: newBeam.body,
-                    pointA: getOffsetVector(newBeam.body, startPt),
-                    bodyB: snapStart.beam.body,
-                    pointB: getOffsetVector(snapStart.beam.body, { x: snapStart.x, y: snapStart.y }),
-                    stiffness: 1.0,
-                    damping: 0.05,
-                    length: 0
-                });
-                World.add(world, c);
-                joints.push({ constraint: c, beamA: newBeam, localA: newBeam.localA, beamB: snapStart.beam });
-            }
-
-            if (snapEnd) {
-                const c = Constraint.create({
-                    bodyA: newBeam.body,
-                    pointA: getOffsetVector(newBeam.body, currentPt),
-                    bodyB: snapEnd.beam.body,
-                    pointB: getOffsetVector(snapEnd.beam.body, { x: snapEnd.x, y: snapEnd.y }),
-                    stiffness: 1.0,
-                    damping: 0.05,
-                    length: 0
-                });
-                World.add(world, c);
-                joints.push({ constraint: c, beamA: newBeam, localA: newBeam.localB, beamB: snapEnd.beam });
-            }
+                angle: Math.atan2(dy, dx),
+                thickness: 11
+            });
+            recomputeWeldNodes();
         }
 
         startPt = null;
@@ -443,11 +410,65 @@
         snapPreview = null;
     }
 
-    function getOffsetVector(body, worldPt) {
-        return {
-            x: worldPt.x - body.position.x,
-            y: worldPt.y - body.position.y
+    // Agrupar vigas conectadas entre sí en cuerpos compuestos 100% rígidos (cero deformación)
+    function buildRigidStructures() {
+        const n = beamDefs.length;
+        const visited = new Array(n).fill(false);
+
+        const areConnected = (a, b) => {
+            const ptsA = [{ x: a.x1, y: a.y1 }, { x: a.x2, y: a.y2 }];
+            const ptsB = [{ x: b.x1, y: b.y1 }, { x: b.x2, y: b.y2 }];
+            for (const pa of ptsA) {
+                for (const pb of ptsB) {
+                    if (Math.hypot(pa.x - pb.x, pa.y - pb.y) < 3) return true;
+                }
+            }
+            return false;
         };
+
+        for (let i = 0; i < n; i++) {
+            if (visited[i]) continue;
+            const group = [];
+            const queue = [i];
+            visited[i] = true;
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                group.push(beamDefs[curr]);
+                for (let j = 0; j < n; j++) {
+                    if (!visited[j] && areConnected(beamDefs[curr], beamDefs[j])) {
+                        visited[j] = true;
+                        queue.push(j);
+                    }
+                }
+            }
+
+            // Crear partes rectangulares para cada viga del grupo
+            const parts = group.map(b => Bodies.rectangle(
+                (b.x1 + b.x2) / 2,
+                (b.y1 + b.y2) / 2,
+                b.len,
+                b.thickness,
+                {
+                    angle: b.angle,
+                    friction: 1.0,
+                    frictionStatic: 1.0,
+                    restitution: 0.0
+                }
+            ));
+
+            // Un solo cuerpo compuesto rígido: mantiene ángulos y uniones EXACTOS
+            const compound = Body.create({
+                parts,
+                density: 0.014,
+                friction: 1.0,
+                frictionStatic: 1.0,
+                restitution: 0.0
+            });
+
+            rigidStructures.push({ compound, parts, group });
+            World.add(world, compound);
+        }
     }
 
     canvas.addEventListener('mousedown', startDraw);
@@ -458,17 +479,9 @@
     window.addEventListener('touchend', endDraw);
 
     document.getElementById('btnUndo').addEventListener('click', () => {
-        if (isSimulating || beams.length === 0) return;
-        const removed = beams.pop();
-        World.remove(world, removed.body);
-        // Quitar también las uniones magnéticas asociadas a esa viga
-        for (let i = joints.length - 1; i >= 0; i--) {
-            const j = joints[i];
-            if (j.beamA === removed || j.beamB === removed) {
-                World.remove(world, j.constraint);
-                joints.splice(i, 1);
-            }
-        }
+        if (isSimulating || beamDefs.length === 0) return;
+        beamDefs.pop();
+        recomputeWeldNodes();
     });
 
     document.getElementById('btnPlay').addEventListener('click', () => {
@@ -478,8 +491,15 @@
         document.getElementById('btnUndo').style.display = 'none';
         document.getElementById('hint').style.display = 'none';
 
-        beams.forEach(b => Body.setStatic(b.body, false));
-        carComposite.bodies.forEach(b => Body.setStatic(b, false));
+        // 1. Soldar vigas conectadas en estructuras sólidas y dejarlas bajar y asentarse
+        buildRigidStructures();
+
+        // 2. Esperar 0.65s para que la estructura se apoye bien antes de arrancar el auto
+        settleTimer = setTimeout(() => {
+            if (!isSimulating) return;
+            carReleased = true;
+            carComposite.bodies.forEach(b => Body.setStatic(b, false));
+        }, 650);
     });
 
     document.getElementById('btnReset').addEventListener('click', () => loadLevel(currentLevel));
@@ -521,49 +541,65 @@
         ctx.fillRect(goalX + 3, goalY - 95, 42, 30);
     }
 
+    function drawSingleBeamShape(x1, y1, x2, y2, len, angle, thickness) {
+        ctx.save();
+        ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+        ctx.rotate(angle);
+
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-len / 2, -thickness / 2, len, thickness);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-len / 2, -thickness / 2, len, 3);
+
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-len / 2, -thickness / 2, len, thickness);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.beginPath();
+        ctx.arc(-len / 2, 0, 3.2, 0, Math.PI * 2);
+        ctx.arc(len / 2, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
     function drawMetalBeams() {
-        // 1. Vigas de acero
-        beams.forEach(item => {
-            const b = item.body;
-            ctx.save();
-            ctx.translate(b.position.x, b.position.y);
-            ctx.rotate(b.angle);
+        if (!isSimulating) {
+            // Modo construcción
+            beamDefs.forEach(b => drawSingleBeamShape(b.x1, b.y1, b.x2, b.y2, b.len, b.angle, b.thickness));
 
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(-item.len / 2, -item.thickness / 2, item.len, item.thickness);
+            weldNodes.forEach(n => {
+                ctx.save();
+                ctx.fillStyle = '#38bdf8';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(n.x, n.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+            });
+        } else {
+            // Modo simulación: dibujar las partes exactas de cada cuerpo compuesto rígido
+            rigidStructures.forEach(rs => {
+                rs.parts.forEach(part => {
+                    const v = part.vertices;
+                    ctx.beginPath();
+                    ctx.moveTo(v[0].x, v[0].y);
+                    for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y);
+                    ctx.closePath();
+                    ctx.fillStyle = '#334155';
+                    ctx.fill();
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                });
+            });
+        }
 
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillRect(-item.len / 2, -item.thickness / 2, item.len, 3);
-
-            ctx.strokeStyle = '#0f172a';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(-item.len / 2, -item.thickness / 2, item.len, item.thickness);
-
-            // Extremos (puntos de anclaje magnético disponibles)
-            ctx.fillStyle = '#e2e8f0';
-            ctx.beginPath();
-            ctx.arc(-item.len / 2, 0, 3.2, 0, Math.PI * 2);
-            ctx.arc(item.len / 2, 0, 3.2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.restore();
-        });
-
-        // 2. Uniones magnéticas activas entre metales (nodos celestes)
-        joints.forEach(j => {
-            const pt = getWorldPoint(j.beamA.body, j.localA);
-            ctx.save();
-            ctx.fillStyle = '#38bdf8';
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.restore();
-        });
-
-        // 3. Línea guía al arrastrar
+        // Previsualización al arrastrar
         if (isDrawing && startPt && currentPt) {
             const dx = currentPt.x - startPt.x;
             const dy = currentPt.y - startPt.y;
@@ -582,7 +618,7 @@
             ctx.restore();
         }
 
-        // 4. Halo magnético cuando el cursor se acerca al extremo de otra viga
+        // Halo magnético
         if (!isSimulating && snapPreview) {
             ctx.save();
             ctx.strokeStyle = '#38bdf8';
@@ -597,7 +633,7 @@
     }
 
     function drawSmoke() {
-        if (chassis && Math.random() < (isSimulating ? 0.45 : 0.15)) {
+        if (chassis && Math.random() < (carReleased ? 0.45 : 0.15)) {
             smokeParticles.push({
                 x: chassis.position.x - 30 * Math.cos(chassis.angle),
                 y: chassis.position.y - 30 * Math.sin(chassis.angle) + 8,
@@ -680,10 +716,10 @@
     function loop() {
         Engine.update(engine, 1000 / 60);
 
-        if (isSimulating && !hasWon) {
+        if (isSimulating && carReleased && !hasWon) {
             wheels.forEach(w => {
                 if (w.angularVelocity < 0.34) {
-                    Body.setAngularVelocity(w, w.angularVelocity + 0.03);
+                    Body.setAngularVelocity(w, w.angularVelocity + 0.025);
                 }
             });
 
