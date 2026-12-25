@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Draw Bridge Puzzle - Vigas Rígidas (Sin Pegamento)</title>
+    <title>Draw Bridge Puzzle - Uniones Magnéticas</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -124,7 +124,7 @@
         <button id="btnNext">Siguiente Nivel ➡</button>
     </div>
 
-    <div id="hint">Cada trazo es una viga recta rígida (sin pegamento)</div>
+    <div id="hint">Une extremos de vigas para crear anclajes magnéticos</div>
     <canvas id="gameCanvas"></canvas>
 </div>
 
@@ -168,8 +168,9 @@
 
     const engine = Engine.create();
     engine.gravity.y = 1.1;
-    engine.positionIterations = 12;
+    engine.positionIterations = 16;
     engine.velocityIterations = 10;
+    engine.constraintIterations = 12;
     const world = engine.world;
 
     let currentLevel = 0;
@@ -179,8 +180,13 @@
 
     let startPt = null;
     let currentPt = null;
-    let beams = [];     // { body, len, thickness }
-    let platforms = []; // { body, x, y, w, h, type }
+    let snapPreview = null;
+
+    // beams: { body, len, thickness, localA, localB, worldA(), worldB() }
+    let beams = [];
+    // joints: { constraint, bodyA, localA, bodyB, localB }
+    let joints = [];
+    let platforms = [];
     let carComposite = null;
     let chassis = null;
     let wheels = [];
@@ -188,10 +194,11 @@
     let goalX = 0;
     let goalY = 0;
 
+    const SNAP_RADIUS = 26;
+
     function getLevels() {
         return [
             {
-                // Nivel 1: Bloque flotante en el centro para apoyar vigas o hacer tope
                 platforms: [
                     { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
@@ -203,7 +210,6 @@
                 goalY: H * 0.44
             },
             {
-                // Nivel 2: Dos apoyos intermedios + desnivel
                 platforms: [
                     { x: W * 0.11, y: H * 0.76, w: W * 0.22, h: H * 0.52, type: 'wall' },
                     { x: W * 0.89, y: H * 0.64, w: W * 0.22, h: H * 0.72, type: 'wall' },
@@ -216,7 +222,6 @@
                 goalY: H * 0.28
             },
             {
-                // Nivel 3: Columna/tope central para encajar y sostener estructuras
                 platforms: [
                     { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
@@ -234,9 +239,11 @@
         World.clear(world);
         platforms = [];
         beams = [];
+        joints = [];
         smokeParticles = [];
         startPt = null;
         currentPt = null;
+        snapPreview = null;
         isDrawing = false;
         isSimulating = false;
         hasWon = false;
@@ -301,6 +308,40 @@
         World.add(world, carComposite);
     }
 
+    // Obtener la posición mundial exacta de un extremo local de una viga
+    function getWorldPoint(body, localPt) {
+        const cos = Math.cos(body.angle);
+        const sin = Math.sin(body.angle);
+        return {
+            x: body.position.x + localPt.x * cos - localPt.y * sin,
+            y: body.position.y + localPt.x * sin + localPt.y * cos
+        };
+    }
+
+    // Buscar el punto magnético de anclaje más cercano entre vigas metálicas
+    function findSnapPoint(pt) {
+        let best = null;
+        let minDist = SNAP_RADIUS;
+
+        for (const item of beams) {
+            const pA = getWorldPoint(item.body, item.localA);
+            const pB = getWorldPoint(item.body, item.localB);
+
+            const dA = Math.hypot(pt.x - pA.x, pt.y - pA.y);
+            if (dA < minDist) {
+                minDist = dA;
+                best = { x: pA.x, y: pA.y, beam: item, localPt: item.localA };
+            }
+
+            const dB = Math.hypot(pt.x - pB.x, pt.y - pB.y);
+            if (dB < minDist) {
+                minDist = dB;
+                best = { x: pB.x, y: pB.y, beam: item, localPt: item.localB };
+            }
+        }
+        return best;
+    }
+
     function getPos(e) {
         const rect = canvas.getBoundingClientRect();
         const cx = e.touches ? e.touches[0].clientX : e.clientX;
@@ -311,14 +352,20 @@
     function startDraw(e) {
         if (isSimulating || hasWon) return;
         isDrawing = true;
-        startPt = getPos(e);
+        const raw = getPos(e);
+        const snap = findSnapPoint(raw);
+        startPt = snap ? { x: snap.x, y: snap.y } : raw;
         currentPt = startPt;
+        snapPreview = snap;
         document.getElementById('hint').style.display = 'none';
     }
 
     function moveDraw(e) {
+        const raw = getPos(e);
+        const snap = findSnapPoint(raw);
+        snapPreview = snap;
         if (!isDrawing || isSimulating) return;
-        currentPt = getPos(e);
+        currentPt = snap ? { x: snap.x, y: snap.y } : raw;
     }
 
     function endDraw() {
@@ -330,29 +377,77 @@
         const dy = currentPt.y - startPt.y;
         const len = Math.hypot(dx, dy);
 
-        // Solo crear la viga si mide al menos 18px
         if (len >= 18) {
             const angle = Math.atan2(dy, dx);
             const midX = (startPt.x + currentPt.x) / 2;
             const midY = (startPt.y + currentPt.y) / 2;
             const thickness = 11;
 
-            // Viga recta de acero 100% rígida, SIN anclajes adhesivos (solo colisión y fricción)
+            // Viga de acero 100% rígida
             const beamBody = Bodies.rectangle(midX, midY, len, thickness, {
                 angle,
-                isStatic: true,     // Se mantiene mientras construyes; cae al pulsar "Ir"
-                density: 0.012,     // Peso de metal real
-                friction: 0.85,     // Agarre realista contra ladrillos y otras vigas
+                isStatic: true,
+                density: 0.012,
+                friction: 0.85,
                 frictionStatic: 1.0,
                 restitution: 0.02
             });
 
-            beams.push({ body: beamBody, len, thickness });
+            const newBeam = {
+                body: beamBody,
+                len,
+                thickness,
+                localA: { x: -len / 2, y: 0 },
+                localB: { x: len / 2, y: 0 }
+            };
+
+            // Buscar si los extremos coinciden magnéticamente con otras vigas metálicas
+            const snapStart = findSnapPoint(startPt);
+            const snapEnd = findSnapPoint(currentPt);
+
+            beams.push(newBeam);
             World.add(world, beamBody);
+
+            // Crear unión magnética rígida entre metales (NO con paredes)
+            if (snapStart) {
+                const c = Constraint.create({
+                    bodyA: newBeam.body,
+                    pointA: getOffsetVector(newBeam.body, startPt),
+                    bodyB: snapStart.beam.body,
+                    pointB: getOffsetVector(snapStart.beam.body, { x: snapStart.x, y: snapStart.y }),
+                    stiffness: 1.0,
+                    damping: 0.05,
+                    length: 0
+                });
+                World.add(world, c);
+                joints.push({ constraint: c, beamA: newBeam, localA: newBeam.localA, beamB: snapStart.beam });
+            }
+
+            if (snapEnd) {
+                const c = Constraint.create({
+                    bodyA: newBeam.body,
+                    pointA: getOffsetVector(newBeam.body, currentPt),
+                    bodyB: snapEnd.beam.body,
+                    pointB: getOffsetVector(snapEnd.beam.body, { x: snapEnd.x, y: snapEnd.y }),
+                    stiffness: 1.0,
+                    damping: 0.05,
+                    length: 0
+                });
+                World.add(world, c);
+                joints.push({ constraint: c, beamA: newBeam, localA: newBeam.localB, beamB: snapEnd.beam });
+            }
         }
 
         startPt = null;
         currentPt = null;
+        snapPreview = null;
+    }
+
+    function getOffsetVector(body, worldPt) {
+        return {
+            x: worldPt.x - body.position.x,
+            y: worldPt.y - body.position.y
+        };
     }
 
     canvas.addEventListener('mousedown', startDraw);
@@ -364,8 +459,16 @@
 
     document.getElementById('btnUndo').addEventListener('click', () => {
         if (isSimulating || beams.length === 0) return;
-        const last = beams.pop();
-        World.remove(world, last.body);
+        const removed = beams.pop();
+        World.remove(world, removed.body);
+        // Quitar también las uniones magnéticas asociadas a esa viga
+        for (let i = joints.length - 1; i >= 0; i--) {
+            const j = joints[i];
+            if (j.beamA === removed || j.beamB === removed) {
+                World.remove(world, j.constraint);
+                joints.splice(i, 1);
+            }
+        }
     });
 
     document.getElementById('btnPlay').addEventListener('click', () => {
@@ -375,7 +478,6 @@
         document.getElementById('btnUndo').style.display = 'none';
         document.getElementById('hint').style.display = 'none';
 
-        // Activar gravedad y colisión en TODAS las vigas metálicas y el auto
         beams.forEach(b => Body.setStatic(b.body, false));
         carComposite.bodies.forEach(b => Body.setStatic(b, false));
     });
@@ -420,36 +522,48 @@
     }
 
     function drawMetalBeams() {
+        // 1. Vigas de acero
         beams.forEach(item => {
             const b = item.body;
             ctx.save();
             ctx.translate(b.position.x, b.position.y);
             ctx.rotate(b.angle);
 
-            // Cuerpo de acero
             ctx.fillStyle = '#334155';
             ctx.fillRect(-item.len / 2, -item.thickness / 2, item.len, item.thickness);
 
-            // Brillo metálico superior
             ctx.fillStyle = '#94a3b8';
             ctx.fillRect(-item.len / 2, -item.thickness / 2, item.len, 3);
 
-            // Borde oscuro inferior
             ctx.strokeStyle = '#0f172a';
             ctx.lineWidth = 1.5;
             ctx.strokeRect(-item.len / 2, -item.thickness / 2, item.len, item.thickness);
 
-            // Remaches en los extremos (solo estéticos de la viga, NO son anclajes)
-            ctx.fillStyle = '#cbd5e1';
+            // Extremos (puntos de anclaje magnético disponibles)
+            ctx.fillStyle = '#e2e8f0';
             ctx.beginPath();
-            ctx.arc(-item.len / 2 + 6, 0, 2, 0, Math.PI * 2);
-            ctx.arc(item.len / 2 - 6, 0, 2, 0, Math.PI * 2);
+            ctx.arc(-item.len / 2, 0, 3.2, 0, Math.PI * 2);
+            ctx.arc(item.len / 2, 0, 3.2, 0, Math.PI * 2);
             ctx.fill();
 
             ctx.restore();
         });
 
-        // Línea guía recta mientras arrastras
+        // 2. Uniones magnéticas activas entre metales (nodos celestes)
+        joints.forEach(j => {
+            const pt = getWorldPoint(j.beamA.body, j.localA);
+            ctx.save();
+            ctx.fillStyle = '#38bdf8';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        });
+
+        // 3. Línea guía al arrastrar
         if (isDrawing && startPt && currentPt) {
             const dx = currentPt.x - startPt.x;
             const dy = currentPt.y - startPt.y;
@@ -465,6 +579,19 @@
             ctx.lineWidth = 1.5;
             ctx.setLineDash([5, 5]);
             ctx.strokeRect(-len / 2, -5.5, len, 11);
+            ctx.restore();
+        }
+
+        // 4. Halo magnético cuando el cursor se acerca al extremo de otra viga
+        if (!isSimulating && snapPreview) {
+            ctx.save();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(snapPreview.x, snapPreview.y, 12, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
             ctx.restore();
         }
     }
