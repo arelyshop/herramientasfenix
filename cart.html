@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Draw Bridge Puzzle - Estructura Metálica Sólida</title>
+    <title>Draw Bridge Puzzle - 10 Niveles</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -37,41 +37,60 @@
         #top-ui {
             position: absolute;
             top: 14px;
-            left: 14px;
-            right: 14px;
+            left: 12px;
+            right: 12px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             pointer-events: none;
             z-index: 10;
         }
         .badge {
-            background: rgba(17, 24, 39, 0.55);
+            background: rgba(17, 24, 39, 0.6);
             backdrop-filter: blur(4px);
             color: #fff;
-            padding: 7px 12px;
+            padding: 5px 8px;
             border-radius: 18px;
             font-weight: 700;
-            font-size: 14px;
+            font-size: 13px;
             pointer-events: auto;
+            display: flex;
+            align-items: center;
+            gap: 6px;
         }
+        .lvl-btn {
+            background: rgba(255,255,255,0.18);
+            color: #fff;
+            border: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            font-size: 15px;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        .lvl-btn:active { transform: scale(0.9); }
         .controls {
             display: flex;
             gap: 6px;
             pointer-events: auto;
         }
-        button {
+        button.action {
             border: none;
             border-radius: 18px;
-            padding: 8px 13px;
+            padding: 8px 12px;
             font-weight: 700;
             font-size: 13px;
             cursor: pointer;
             box-shadow: 0 3px 10px rgba(0,0,0,0.2);
             transition: transform 0.1s;
         }
-        button:active { transform: scale(0.93); }
+        button.action:active { transform: scale(0.93); }
         #btnUndo { background: #e2e8f0; color: #1f2937; }
         #btnReset { background: #ffffff; color: #1f2937; }
         #btnPlay { background: #fe2c55; color: #ffffff; }
@@ -80,17 +99,17 @@
             top: 38%;
             left: 50%;
             transform: translate(-50%, -50%);
-            background: rgba(17, 24, 39, 0.92);
+            background: rgba(17, 24, 39, 0.94);
             color: #fff;
-            padding: 24px 32px;
+            padding: 24px 30px;
             border-radius: 20px;
             text-align: center;
             display: none;
             z-index: 20;
             box-shadow: 0 12px 30px rgba(0,0,0,0.45);
         }
-        #msg h2 { font-size: 24px; margin-bottom: 14px; color: #4ade80; }
-        #btnNext { background: #22c55e; color: #052e16; font-size: 15px; padding: 10px 22px; }
+        #msg h2 { font-size: 22px; margin-bottom: 14px; color: #4ade80; }
+        #btnNext { background: #22c55e; color: #052e16; font-size: 15px; padding: 10px 22px; border: none; border-radius: 18px; font-weight: 700; cursor: pointer; }
         #hint {
             position: absolute;
             bottom: 20px;
@@ -111,11 +130,15 @@
 
 <div id="game-wrapper">
     <div id="top-ui">
-        <div class="badge">Nivel <span id="lvl-num">1</span></div>
+        <div class="badge">
+            <button class="lvl-btn" id="btnPrevLvl" title="Nivel anterior">‹</button>
+            <span>Nivel <span id="lvl-num">1</span>/10</span>
+            <button class="lvl-btn" id="btnNextLvl" title="Nivel siguiente">›</button>
+        </div>
         <div class="controls">
-            <button id="btnUndo">↶</button>
-            <button id="btnReset">↺ Reiniciar</button>
-            <button id="btnPlay">▶ Ir</button>
+            <button class="action" id="btnUndo">↶</button>
+            <button class="action" id="btnReset">↺</button>
+            <button class="action" id="btnPlay">▶ Ir</button>
         </div>
     </div>
 
@@ -124,7 +147,7 @@
         <button id="btnNext">Siguiente Nivel ➡</button>
     </div>
 
-    <div id="hint">Las vigas unidas se sueldan en una estructura rígida</div>
+    <div id="hint">Las vigas unidas se sueldan y se fijan sin rebotar</div>
     <canvas id="gameCanvas"></canvas>
 </div>
 
@@ -168,8 +191,9 @@
 
     const engine = Engine.create();
     engine.gravity.y = 1.05;
-    engine.positionIterations = 16;
-    engine.velocityIterations = 10;
+    engine.positionIterations = 18;
+    engine.velocityIterations = 12;
+    engine.enableSleeping = true;
     const world = engine.world;
 
     let currentLevel = 0;
@@ -183,12 +207,8 @@
     let currentPt = null;
     let snapPreview = null;
 
-    // Mientras se dibuja: guardamos la geometría pura de cada viga
-    // beamDefs: { id, x1, y1, x2, y2, len, angle, thickness }
     let beamDefs = [];
-    // Nodos magnéticos detectados: { x, y }
     let weldNodes = [];
-    // Cuerpos compuestos activos durante la simulación
     let rigidStructures = [];
 
     let platforms = [];
@@ -203,39 +223,112 @@
 
     function getLevels() {
         return [
+            // Nivel 1: Clásico con bloque flotante central
             {
                 platforms: [
                     { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.50, y: H * 0.60, w: 96, h: 48, type: 'block' }
                 ],
-                carX: W * 0.10,
-                carY: H * 0.44 - 28,
-                goalX: W * 0.90,
-                goalY: H * 0.44
+                carX: W * 0.10, carY: H * 0.44 - 28,
+                goalX: W * 0.90, goalY: H * 0.44
             },
+            // Nivel 2: Escalón hacia arriba con dos vigas
             {
                 platforms: [
                     { x: W * 0.11, y: H * 0.76, w: W * 0.22, h: H * 0.52, type: 'wall' },
                     { x: W * 0.89, y: H * 0.64, w: W * 0.22, h: H * 0.72, type: 'wall' },
-                    { x: W * 0.38, y: H * 0.60, w: 52, h: 24, type: 'beam' },
-                    { x: W * 0.62, y: H * 0.52, w: 52, h: 24, type: 'beam' }
+                    { x: W * 0.38, y: H * 0.60, w: 52, h: 22, type: 'beam' },
+                    { x: W * 0.62, y: H * 0.52, w: 52, h: 22, type: 'beam' }
                 ],
-                carX: W * 0.10,
-                carY: H * 0.50 - 28,
-                goalX: W * 0.90,
-                goalY: H * 0.28
+                carX: W * 0.10, carY: H * 0.50 - 28,
+                goalX: W * 0.90, goalY: H * 0.28
             },
+            // Nivel 3: Columna/tope central
             {
                 platforms: [
                     { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56, type: 'wall' },
                     { x: W * 0.50, y: H * 0.58, w: 36, h: 120, type: 'block' }
                 ],
-                carX: W * 0.10,
-                carY: H * 0.44 - 28,
-                goalX: W * 0.90,
-                goalY: H * 0.44
+                carX: W * 0.10, carY: H * 0.44 - 28,
+                goalX: W * 0.90, goalY: H * 0.44
+            },
+            // Nivel 4: Bajada pronunciada con apoyo intermedio
+            {
+                platforms: [
+                    { x: W * 0.11, y: H * 0.62, w: W * 0.22, h: H * 0.76, type: 'wall' },
+                    { x: W * 0.89, y: H * 0.82, w: W * 0.22, h: H * 0.36, type: 'wall' },
+                    { x: W * 0.50, y: H * 0.60, w: 72, h: 24, type: 'beam' }
+                ],
+                carX: W * 0.10, carY: H * 0.24 - 28,
+                goalX: W * 0.90, goalY: H * 0.64
+            },
+            // Nivel 5: Doble bloque flotante a distinta altura
+            {
+                platforms: [
+                    { x: W * 0.11, y: H * 0.74, w: W * 0.22, h: H * 0.52, type: 'wall' },
+                    { x: W * 0.89, y: H * 0.74, w: W * 0.22, h: H * 0.52, type: 'wall' },
+                    { x: W * 0.37, y: H * 0.56, w: 60, h: 36, type: 'block' },
+                    { x: W * 0.63, y: H * 0.66, w: 60, h: 36, type: 'block' }
+                ],
+                carX: W * 0.10, carY: H * 0.48 - 28,
+                goalX: W * 0.90, goalY: H * 0.48
+            },
+            // Nivel 6: Muro central estrecho muy alto
+            {
+                platforms: [
+                    { x: W * 0.11, y: H * 0.76, w: W * 0.22, h: H * 0.48, type: 'wall' },
+                    { x: W * 0.89, y: H * 0.76, w: W * 0.22, h: H * 0.48, type: 'wall' },
+                    { x: W * 0.50, y: H * 0.68, w: 28, h: 210, type: 'block' }
+                ],
+                carX: W * 0.10, carY: H * 0.52 - 28,
+                goalX: W * 0.90, goalY: H * 0.52
+            },
+            // Nivel 7: Tres vigas flotantes escalonadas
+            {
+                platforms: [
+                    { x: W * 0.10, y: H * 0.78, w: W * 0.20, h: H * 0.44, type: 'wall' },
+                    { x: W * 0.90, y: H * 0.60, w: W * 0.20, h: H * 0.80, type: 'wall' },
+                    { x: W * 0.34, y: H * 0.66, w: 46, h: 18, type: 'beam' },
+                    { x: W * 0.50, y: H * 0.56, w: 46, h: 18, type: 'beam' },
+                    { x: W * 0.66, y: H * 0.46, w: 46, h: 18, type: 'beam' }
+                ],
+                carX: W * 0.09, carY: H * 0.56 - 28,
+                goalX: W * 0.90, goalY: H * 0.20
+            },
+            // Nivel 8: Gran brecha con base pequeña al fondo
+            {
+                platforms: [
+                    { x: W * 0.09, y: H * 0.70, w: W * 0.18, h: H * 0.60, type: 'wall' },
+                    { x: W * 0.91, y: H * 0.70, w: W * 0.18, h: H * 0.60, type: 'wall' },
+                    { x: W * 0.50, y: H * 0.80, w: 76, h: 40, type: 'block' }
+                ],
+                carX: W * 0.09, carY: H * 0.40 - 28,
+                goalX: W * 0.91, goalY: H * 0.40
+            },
+            // Nivel 9: Doble columna (hacer puente entre torres)
+            {
+                platforms: [
+                    { x: W * 0.10, y: H * 0.76, w: W * 0.20, h: H * 0.48, type: 'wall' },
+                    { x: W * 0.90, y: H * 0.76, w: W * 0.20, h: H * 0.48, type: 'wall' },
+                    { x: W * 0.36, y: H * 0.68, w: 32, h: 130, type: 'block' },
+                    { x: W * 0.64, y: H * 0.68, w: 32, h: 130, type: 'block' }
+                ],
+                carX: W * 0.09, carY: H * 0.52 - 28,
+                goalX: W * 0.90, goalY: H * 0.52
+            },
+            // Nivel 10: Desafío final (subida alta con vigas asimétricas)
+            {
+                platforms: [
+                    { x: W * 0.10, y: H * 0.82, w: W * 0.20, h: H * 0.36, type: 'wall' },
+                    { x: W * 0.90, y: H * 0.62, w: W * 0.20, h: H * 0.76, type: 'wall' },
+                    { x: W * 0.34, y: H * 0.70, w: 48, h: 20, type: 'beam' },
+                    { x: W * 0.52, y: H * 0.58, w: 40, h: 90, type: 'block' },
+                    { x: W * 0.68, y: H * 0.46, w: 48, h: 20, type: 'beam' }
+                ],
+                carX: W * 0.09, carY: H * 0.64 - 28,
+                goalX: W * 0.90, goalY: H * 0.24
             }
         ];
     }
@@ -256,11 +349,12 @@
         carReleased = false;
         hasWon = false;
 
-        const lvl = getLevels()[idx];
+        currentLevel = (idx + 10) % 10;
+        const lvl = getLevels()[currentLevel];
         goalX = lvl.goalX;
         goalY = lvl.goalY;
 
-        document.getElementById('lvl-num').innerText = idx + 1;
+        document.getElementById('lvl-num').innerText = currentLevel + 1;
         document.getElementById('msg').style.display = 'none';
         document.getElementById('btnPlay').style.display = 'inline-block';
         document.getElementById('btnUndo').style.display = 'inline-block';
@@ -270,8 +364,9 @@
             const body = Bodies.rectangle(p.x, p.y, p.w, p.h, {
                 isStatic: true,
                 friction: 1.0,
-                frictionStatic: 1.0,
-                restitution: 0.0
+                frictionStatic: 10.0,
+                restitution: 0.0,
+                slop: 0.01
             });
             platforms.push({ body, x: p.x, y: p.y, w: p.w, h: p.h, type: p.type });
             World.add(world, body);
@@ -286,6 +381,7 @@
             collisionFilter: { group },
             density: 0.003,
             friction: 0.4,
+            restitution: 0.0,
             isStatic: true
         });
 
@@ -293,22 +389,24 @@
             collisionFilter: { group },
             friction: 1.0,
             density: 0.0038,
+            restitution: 0.0,
             isStatic: true
         });
         const wheelB = Bodies.circle(x + 19, y + 14, 11, {
             collisionFilter: { group },
             friction: 1.0,
             density: 0.0038,
+            restitution: 0.0,
             isStatic: true
         });
 
         const axelA = Constraint.create({
             bodyA: chassis, pointA: { x: -19, y: 12 },
-            bodyB: wheelA, stiffness: 0.55, damping: 0.15, length: 0
+            bodyB: wheelA, stiffness: 0.55, damping: 0.2, length: 0
         });
         const axelB = Constraint.create({
             bodyA: chassis, pointA: { x: 19, y: 12 },
-            bodyB: wheelB, stiffness: 0.55, damping: 0.15, length: 0
+            bodyB: wheelB, stiffness: 0.55, damping: 0.2, length: 0
         });
 
         wheels = [wheelA, wheelB];
@@ -410,7 +508,6 @@
         snapPreview = null;
     }
 
-    // Agrupar vigas conectadas entre sí en cuerpos compuestos 100% rígidos (cero deformación)
     function buildRigidStructures() {
         const n = beamDefs.length;
         const visited = new Array(n).fill(false);
@@ -443,7 +540,6 @@
                 }
             }
 
-            // Crear partes rectangulares para cada viga del grupo
             const parts = group.map(b => Bodies.rectangle(
                 (b.x1 + b.x2) / 2,
                 (b.y1 + b.y2) / 2,
@@ -452,21 +548,23 @@
                 {
                     angle: b.angle,
                     friction: 1.0,
-                    frictionStatic: 1.0,
-                    restitution: 0.0
+                    frictionStatic: 10.0,
+                    restitution: 0.0,
+                    slop: 0.01
                 }
             ));
 
-            // Un solo cuerpo compuesto rígido: mantiene ángulos y uniones EXACTOS
             const compound = Body.create({
                 parts,
-                density: 0.014,
+                density: 0.015,
                 friction: 1.0,
-                frictionStatic: 1.0,
-                restitution: 0.0
+                frictionStatic: 10.0,
+                restitution: 0.0,
+                frictionAir: 0.08, // Amortigua la caída para que no rebote
+                slop: 0.01
             });
 
-            rigidStructures.push({ compound, parts, group });
+            rigidStructures.push({ compound, parts, group, locked: false });
             World.add(world, compound);
         }
     }
@@ -491,22 +589,30 @@
         document.getElementById('btnUndo').style.display = 'none';
         document.getElementById('hint').style.display = 'none';
 
-        // 1. Soldar vigas conectadas en estructuras sólidas y dejarlas bajar y asentarse
         buildRigidStructures();
 
-        // 2. Esperar 0.65s para que la estructura se apoye bien antes de arrancar el auto
+        // Esperar 0.7s para que las vigas bajen y se asienten sin rebotar
         settleTimer = setTimeout(() => {
             if (!isSimulating) return;
+            // Fijar definitivamente cualquier estructura que ya esté apoyada y prácticamente quieta
+            rigidStructures.forEach(rs => {
+                const c = rs.compound;
+                if (c.position.y < H && Math.hypot(c.velocity.x, c.velocity.y) < 1.2 && Math.abs(c.angularVelocity) < 0.05) {
+                    Body.setVelocity(c, { x: 0, y: 0 });
+                    Body.setAngularVelocity(c, 0);
+                    Body.setStatic(c, true);
+                    rs.locked = true;
+                }
+            });
             carReleased = true;
             carComposite.bodies.forEach(b => Body.setStatic(b, false));
-        }, 650);
+        }, 700);
     });
 
     document.getElementById('btnReset').addEventListener('click', () => loadLevel(currentLevel));
-    document.getElementById('btnNext').addEventListener('click', () => {
-        currentLevel = (currentLevel + 1) % 3;
-        loadLevel(currentLevel);
-    });
+    document.getElementById('btnPrevLvl').addEventListener('click', () => loadLevel(currentLevel - 1));
+    document.getElementById('btnNextLvl').addEventListener('click', () => loadLevel(currentLevel + 1));
+    document.getElementById('btnNext').addEventListener('click', () => loadLevel(currentLevel + 1));
 
     // --- Renderizado ---
     function drawPlatform(p) {
@@ -567,7 +673,6 @@
 
     function drawMetalBeams() {
         if (!isSimulating) {
-            // Modo construcción
             beamDefs.forEach(b => drawSingleBeamShape(b.x1, b.y1, b.x2, b.y2, b.len, b.angle, b.thickness));
 
             weldNodes.forEach(n => {
@@ -582,7 +687,6 @@
                 ctx.restore();
             });
         } else {
-            // Modo simulación: dibujar las partes exactas de cada cuerpo compuesto rígido
             rigidStructures.forEach(rs => {
                 rs.parts.forEach(part => {
                     const v = part.vertices;
@@ -590,16 +694,15 @@
                     ctx.moveTo(v[0].x, v[0].y);
                     for (let i = 1; i < v.length; i++) ctx.lineTo(v[i].x, v[i].y);
                     ctx.closePath();
-                    ctx.fillStyle = '#334155';
+                    ctx.fillStyle = rs.locked ? '#1e293b' : '#334155';
                     ctx.fill();
-                    ctx.strokeStyle = '#94a3b8';
+                    ctx.strokeStyle = rs.locked ? '#38bdf8' : '#94a3b8';
                     ctx.lineWidth = 1.5;
                     ctx.stroke();
                 });
             });
         }
 
-        // Previsualización al arrastrar
         if (isDrawing && startPt && currentPt) {
             const dx = currentPt.x - startPt.x;
             const dy = currentPt.y - startPt.y;
@@ -618,7 +721,6 @@
             ctx.restore();
         }
 
-        // Halo magnético
         if (!isSimulating && snapPreview) {
             ctx.save();
             ctx.strokeStyle = '#38bdf8';
@@ -726,9 +828,9 @@
             if (Math.abs(chassis.position.x - goalX) < 34 && chassis.position.y < goalY + 25) {
                 hasWon = true;
                 document.getElementById('msg-title').innerText =
-                    currentLevel === 2 ? '¡Completaste todos!' : '¡Nivel Superado!';
+                    currentLevel === 9 ? '¡Completaste los 10 niveles!' : '¡Nivel Superado!';
                 document.getElementById('btnNext').innerText =
-                    currentLevel === 2 ? 'Jugar de Nuevo' : 'Siguiente Nivel ➡';
+                    currentLevel === 9 ? 'Jugar de Nuevo' : 'Siguiente Nivel ➡';
                 document.getElementById('msg').style.display = 'block';
             }
 
