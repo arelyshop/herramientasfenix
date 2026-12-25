@@ -2,371 +2,555 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Draw Bridge - Físicas 2D</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Draw Bridge Puzzle</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            margin: 0;
-            padding: 0;
-            background: #e0f2fe;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #111827;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
             display: flex;
-            flex-direction: column;
+            justify-content: center;
             align-items: center;
+            height: 100vh;
             overflow: hidden;
             user-select: none;
+            touch-action: none;
         }
-        #ui {
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            max-width: 480px;
+            height: 100vh;
+            max-height: 920px;
+            background: linear-gradient(180deg, #1aa3ff 0%, #3ecbff 55%, #55e2e9 100%);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        #top-ui {
             position: absolute;
-            top: 15px;
-            left: 15px;
-            right: 15px;
+            top: 16px;
+            left: 16px;
+            right: 16px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             pointer-events: none;
             z-index: 10;
         }
-        .panel {
-            background: rgba(255, 255, 255, 0.9);
-            padding: 10px 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        .badge {
+            background: rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(4px);
+            color: #fff;
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 15px;
             pointer-events: auto;
+        }
+        .controls {
             display: flex;
-            gap: 12px;
-            align-items: center;
+            gap: 8px;
+            pointer-events: auto;
         }
         button {
-            padding: 8px 16px;
-            font-size: 15px;
-            font-weight: bold;
             border: none;
-            border-radius: 8px;
+            border-radius: 20px;
+            padding: 9px 16px;
+            font-weight: 700;
+            font-size: 14px;
             cursor: pointer;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.2);
             transition: transform 0.1s;
         }
-        button:active { transform: scale(0.95); }
-        #btnPlay { background: #22c55e; color: white; }
-        #btnReset { background: #ef4444; color: white; }
-        #btnNext { background: #3b82f6; color: white; display: none; }
-        .ink-bar-container {
-            width: 150px;
-            height: 16px;
-            background: #cbd5e1;
-            border-radius: 8px;
-            overflow: hidden;
-        }
-        #ink-bar {
-            width: 100%;
-            height: 100%;
-            background: #334155;
-            transition: width 0.05s;
-        }
+        button:active { transform: scale(0.93); }
+        #btnReset { background: #ffffff; color: #1f2937; }
+        #btnPlay { background: #fe2c55; color: #ffffff; }
         #msg {
             position: absolute;
-            top: 50%;
+            top: 38%;
             left: 50%;
             transform: translate(-50%, -50%);
-            font-size: 40px;
-            font-weight: bold;
-            color: #16a34a;
-            text-shadow: 2px 2px 0 #fff;
-            pointer-events: none;
+            background: rgba(17, 24, 39, 0.92);
+            color: #fff;
+            padding: 24px 32px;
+            border-radius: 20px;
+            text-align: center;
             display: none;
             z-index: 20;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.45);
         }
-        canvas {
-            display: block;
-            touch-action: none;
-            cursor: crosshair;
+        #msg h2 { font-size: 24px; margin-bottom: 14px; color: #4ade80; }
+        #btnNext { background: #22c55e; color: #052e16; font-size: 15px; padding: 10px 22px; }
+        #hint {
+            position: absolute;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.4);
+            color: #fff;
+            padding: 7px 16px;
+            border-radius: 16px;
+            font-size: 13px;
+            pointer-events: none;
+            white-space: nowrap;
         }
     </style>
 </head>
 <body>
 
-    <div id="ui">
-        <div class="panel">
-            <strong>Nivel <span id="lvl-num">1</span></strong>
-            <span>Tinta:</span>
-            <div class="ink-bar-container"><div id="ink-bar"></div></div>
-        </div>
-        <div class="panel">
-            <button id="btnPlay">▶ Arrancar Auto</button>
+<div id="game-wrapper">
+    <div id="top-ui">
+        <div class="badge">Nivel <span id="lvl-num">1</span></div>
+        <div class="controls">
             <button id="btnReset">↺ Reiniciar</button>
-            <button id="btnNext">Siguiente Nivel ➡</button>
+            <button id="btnPlay">▶ Ir</button>
         </div>
     </div>
 
-    <div id="msg">¡Nivel Superado!</div>
+    <div id="msg">
+        <h2 id="msg-title">¡Nivel Superado!</h2>
+        <button id="btnNext">Siguiente Nivel ➡</button>
+    </div>
 
-    <script>
-        const { Engine, Render, Runner, World, Bodies, Body, Composite, Constraint, Events } = Matter;
+    <div id="hint">Dibuja una línea negra para cruzar el puente</div>
+    <canvas id="gameCanvas"></canvas>
+</div>
 
-        const width = window.innerWidth;
-        const height = window.innerHeight;
+<script>
+    const { Engine, World, Bodies, Body, Composite, Constraint } = Matter;
 
-        const engine = Engine.create();
-        const world = engine.world;
+    const wrapper = document.getElementById('game-wrapper');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
 
-        const render = Render.create({
-            element: document.body,
-            engine: engine,
-            options: {
-                width: width,
-                height: height,
-                wireframes: false,
-                background: '#bae6fd'
-            }
-        });
+    let W = canvas.width = wrapper.clientWidth;
+    let H = canvas.height = wrapper.clientHeight;
 
-        Render.run(render);
-        const runner = Runner.create();
-        Runner.run(runner, engine);
+    // Generar textura de ladrillo gris en memoria (offscreen canvas)
+    function createBrickPattern() {
+        const pCanvas = document.createElement('canvas');
+        pCanvas.width = 64;
+        pCanvas.height = 32;
+        const pCtx = pCanvas.getContext('2d');
 
-        // Variables del juego
-        let currentLevel = 0;
-        let isDrawing = false;
-        let isSimulating = false;
-        let lastPoint = null;
-        let bridgeParts = [];
-        let carComposite = null;
-        let wheels = [];
-        let maxInk = 600;
-        let inkLeft = maxInk;
-        let goalZone = null;
+        // Mortero
+        pCtx.fillStyle = '#c4c8cc';
+        pCtx.fillRect(0, 0, 64, 32);
 
-        // Definición de niveles
-        const levels = [
+        const drawBrick = (x, y, w, h, color) => {
+            pCtx.fillStyle = color;
+            pCtx.fillRect(x, y, w, h);
+            // Bisel superior claro
+            pCtx.fillStyle = 'rgba(255,255,255,0.22)';
+            pCtx.fillRect(x, y, w, 3);
+            // Bisel inferior oscuro
+            pCtx.fillStyle = 'rgba(0,0,0,0.18)';
+            pCtx.fillRect(x, y + h - 3, w, 3);
+        };
+
+        drawBrick(1, 1, 30, 14, '#9a9e9f');
+        drawBrick(33, 1, 30, 14, '#8d9194');
+        drawBrick(-15, 17, 30, 14, '#93979a');
+        drawBrick(17, 17, 30, 14, '#a2a6a8');
+        drawBrick(49, 17, 30, 14, '#8e9295');
+
+        return ctx.createPattern(pCanvas, 'repeat');
+    }
+
+    const brickPattern = createBrickPattern();
+
+    const engine = Engine.create();
+    engine.gravity.y = 1.0;
+    const world = engine.world;
+
+    let currentLevel = 0;
+    let isDrawing = false;
+    let isSimulating = false;
+    let hasWon = false;
+    let rawPoints = [];
+    let currentStroke = [];
+    let allStrokes = [];
+    let bridgeBodies = [];
+    let platforms = [];
+    let carComposite = null;
+    let chassis = null;
+    let wheels = [];
+    let smokeParticles = [];
+    let goalX = 0;
+    let goalY = 0;
+
+    function getLevels() {
+        return [
             {
-                ink: 600,
+                // Similar a la referencia: muro izq, muro der, bloque flotante en el centro
                 platforms: [
-                    { x: width * 0.15, y: height * 0.65, w: 300, h: 40 },
-                    { x: width * 0.85, y: height * 0.65, w: 300, h: 40 }
+                    { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56 },
+                    { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56 },
+                    { x: W * 0.50, y: H * 0.62, w: 96, h: 48, floating: true }
                 ],
-                carX: width * 0.1,
-                carY: height * 0.55,
-                goalX: width * 0.85,
-                goalY: height * 0.57
+                carX: W * 0.10,
+                carY: H * 0.44 - 30,
+                goalX: W * 0.90,
+                goalY: H * 0.44
             },
             {
-                ink: 800,
+                // Escalón hacia arriba
                 platforms: [
-                    { x: width * 0.12, y: height * 0.6, w: 220, h: 40 },
-                    { x: width * 0.5, y: height * 0.72, w: 120, h: 30 },
-                    { x: width * 0.88, y: height * 0.55, w: 220, h: 40 }
+                    { x: W * 0.11, y: H * 0.78, w: W * 0.22, h: H * 0.48 },
+                    { x: W * 0.89, y: H * 0.66, w: W * 0.22, h: H * 0.68 }
                 ],
-                carX: width * 0.08,
-                carY: height * 0.5,
-                goalX: width * 0.88,
-                goalY: height * 0.47
+                carX: W * 0.10,
+                carY: H * 0.54 - 30,
+                goalX: W * 0.90,
+                goalY: H * 0.32
             },
             {
-                ink: 950,
+                // Obstáculo alto en medio
                 platforms: [
-                    { x: width * 0.12, y: height * 0.75, w: 200, h: 40 },
-                    { x: width * 0.88, y: height * 0.45, w: 220, h: 40 }
+                    { x: W * 0.11, y: H * 0.72, w: W * 0.22, h: H * 0.56 },
+                    { x: W * 0.50, y: H * 0.46, w: 48, h: 110, floating: true },
+                    { x: W * 0.89, y: H * 0.72, w: W * 0.22, h: H * 0.56 }
                 ],
-                carX: width * 0.08,
-                carY: height * 0.65,
-                goalX: width * 0.88,
-                goalY: height * 0.37
+                carX: W * 0.10,
+                carY: H * 0.44 - 30,
+                goalX: W * 0.90,
+                goalY: H * 0.44
             }
         ];
+    }
 
-        function loadLevel(lvlIndex) {
-            World.clear(world);
-            bridgeParts = [];
-            isSimulating = false;
-            isDrawing = false;
-            lastPoint = null;
-            
-            const lvl = levels[lvlIndex];
-            maxInk = lvl.ink;
-            inkLeft = maxInk;
-            updateUI();
+    function loadLevel(idx) {
+        World.clear(world);
+        platforms = [];
+        bridgeBodies = [];
+        allStrokes = [];
+        currentStroke = [];
+        smokeParticles = [];
+        isDrawing = false;
+        isSimulating = false;
+        hasWon = false;
 
-            document.getElementById('lvl-num').innerText = lvlIndex + 1;
-            document.getElementById('msg').style.display = 'none';
-            document.getElementById('btnNext').style.display = 'none';
-            document.getElementById('btnPlay').style.display = 'inline-block';
+        const lvl = getLevels()[idx];
+        goalX = lvl.goalX;
+        goalY = lvl.goalY;
 
-            // Crear plataformas (estáticas)
-            lvl.platforms.forEach(p => {
-                const plat = Bodies.rectangle(p.x, p.y, p.w, p.h, {
+        document.getElementById('lvl-num').innerText = idx + 1;
+        document.getElementById('msg').style.display = 'none';
+        document.getElementById('btnPlay').style.display = 'inline-block';
+        document.getElementById('hint').style.display = 'block';
+
+        // Crear plataformas de ladrillo
+        lvl.platforms.forEach(p => {
+            const body = Bodies.rectangle(p.x, p.y, p.w, p.h, {
+                isStatic: true,
+                friction: 1.0,
+                restitution: 0.0
+            });
+            platforms.push({ body, w: p.w, h: p.h, floating: !!p.floating });
+            World.add(world, body);
+        });
+
+        createCar(lvl.carX, lvl.carY);
+    }
+
+    function createCar(x, y) {
+        const group = Body.nextGroup(true);
+        chassis = Bodies.rectangle(x, y, 58, 22, {
+            collisionFilter: { group },
+            density: 0.0022,
+            friction: 0.4,
+            isStatic: true
+        });
+
+        const wheelA = Bodies.circle(x - 19, y + 14, 11, {
+            collisionFilter: { group },
+            friction: 1.0,
+            density: 0.003,
+            isStatic: true
+        });
+        const wheelB = Bodies.circle(x + 19, y + 14, 11, {
+            collisionFilter: { group },
+            friction: 1.0,
+            density: 0.003,
+            isStatic: true
+        });
+
+        const axelA = Constraint.create({
+            bodyA: chassis,
+            pointA: { x: -19, y: 12 },
+            bodyB: wheelA,
+            stiffness: 0.4,
+            damping: 0.1,
+            length: 0
+        });
+        const axelB = Constraint.create({
+            bodyA: chassis,
+            pointA: { x: 19, y: 12 },
+            bodyB: wheelB,
+            stiffness: 0.4,
+            damping: 0.1,
+            length: 0
+        });
+
+        wheels = [wheelA, wheelB];
+        carComposite = Composite.create();
+        Composite.add(carComposite, [chassis, wheelA, wheelB, axelA, axelB]);
+        World.add(world, carComposite);
+    }
+
+    // --- Dibujo a mano alzada ---
+    function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: cx - rect.left, y: cy - rect.top };
+    }
+
+    function startDraw(e) {
+        if (isSimulating || hasWon) return;
+        isDrawing = true;
+        rawPoints = [getPos(e)];
+        currentStroke = [...rawPoints];
+        document.getElementById('hint').style.display = 'none';
+    }
+
+    function moveDraw(e) {
+        if (!isDrawing || isSimulating) return;
+        const p = getPos(e);
+        const last = rawPoints[rawPoints.length - 1];
+        if (Math.hypot(p.x - last.x, p.y - last.y) >= 10) {
+            rawPoints.push(p);
+            currentStroke.push(p);
+        }
+    }
+
+    function endDraw() {
+        if (!isDrawing) return;
+        isDrawing = false;
+        if (currentStroke.length >= 2) {
+            allStrokes.push([...currentStroke]);
+            // Convertir la línea en segmentos físicos sólidos
+            for (let i = 0; i < currentStroke.length - 1; i++) {
+                const a = currentStroke[i];
+                const b = currentStroke[i + 1];
+                const len = Math.hypot(b.x - a.x, b.y - a.y);
+                const angle = Math.atan2(b.y - a.y, b.x - a.x);
+                const seg = Bodies.rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, len + 4, 7, {
+                    angle,
                     isStatic: true,
-                    friction: 0.9,
-                    render: { fillStyle: '#475569' }
+                    friction: 1.0,
+                    restitution: 0.0
                 });
-                World.add(world, plat);
-            });
-
-            // Zona de meta (bandera)
-            goalZone = Bodies.rectangle(lvl.goalX, lvl.goalY, 50, 90, {
-                isStatic: true,
-                isSensor: true,
-                render: { fillStyle: '#22c55e', opacity: 0.6 }
-            });
-            World.add(world, goalZone);
-
-            // Crear el auto (estático hasta presionar Play)
-            createCar(lvl.carX, lvl.carY);
-        }
-
-        function createCar(x, y) {
-            const group = Body.nextGroup(true);
-            const chassis = Bodies.rectangle(x, y, 70, 22, {
-                collisionFilter: { group: group },
-                density: 0.002,
-                isStatic: true,
-                render: { fillStyle: '#ef4444', strokeStyle: '#b91c1c', lineWidth: 2 }
-            });
-
-            const wheelA = Bodies.circle(x - 22, y + 18, 13, {
-                collisionFilter: { group: group },
-                friction: 0.9,
-                isStatic: true,
-                render: { fillStyle: '#1e293b' }
-            });
-
-            const wheelB = Bodies.circle(x + 22, y + 18, 13, {
-                collisionFilter: { group: group },
-                friction: 0.9,
-                isStatic: true,
-                render: { fillStyle: '#1e293b' }
-            });
-
-            const axelA = Constraint.create({
-                bodyB: chassis,
-                pointB: { x: -22, y: 16 },
-                bodyA: wheelA,
-                stiffness: 0.4,
-                length: 0,
-                render: { visible: false }
-            });
-
-            const axelB = Constraint.create({
-                bodyB: chassis,
-                pointB: { x: 22, y: 16 },
-                bodyA: wheelB,
-                stiffness: 0.4,
-                length: 0,
-                render: { visible: false }
-            });
-
-            wheels = [wheelA, wheelB];
-            carComposite = Composite.create();
-            Composite.add(carComposite, [chassis, wheelA, wheelB, axelA, axelB]);
-            World.add(world, carComposite);
-        }
-
-        function updateUI() {
-            const pct = Math.max(0, (inkLeft / maxInk) * 100);
-            document.getElementById('ink-bar').style.width = pct + '%';
-        }
-
-        // Dibujo del puente
-        function getPointerPos(e) {
-            const rect = render.canvas.getBoundingClientRect();
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-            return { x: clientX - rect.left, y: clientY - rect.top };
-        }
-
-        function startDraw(e) {
-            if (isSimulating || inkLeft <= 0) return;
-            isDrawing = true;
-            lastPoint = getPointerPos(e);
-        }
-
-        function draw(e) {
-            if (!isDrawing || isSimulating || inkLeft <= 0) return;
-            const pos = getPointerPos(e);
-            const dx = pos.x - lastPoint.x;
-            const dy = pos.y - lastPoint.y;
-            const dist = Math.hypot(dx, dy);
-
-            if (dist >= 18) { // Longitud de cada segmento del puente
-                if (inkLeft - dist < 0) return;
-                inkLeft -= dist;
-                updateUI();
-
-                const angle = Math.atan2(dy, dx);
-                const midX = (lastPoint.x + pos.x) / 2;
-                const midY = (lastPoint.y + pos.y) / 2;
-
-                const segment = Bodies.rectangle(midX, midY, dist + 4, 8, {
-                    angle: angle,
-                    isStatic: true, // Se mantiene quieto hasta arrancar
-                    friction: 0.9,
-                    density: 0.004,
-                    render: { fillStyle: '#334155' }
-                });
-
-                World.add(world, segment);
-                bridgeParts.push(segment);
-                lastPoint = pos;
+                bridgeBodies.push(seg);
+                World.add(world, seg);
             }
         }
+        currentStroke = [];
+    }
 
-        function endDraw() {
-            isDrawing = false;
-            lastPoint = null;
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', moveDraw);
+    window.addEventListener('mouseup', endDraw);
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', (e) => { e.preventDefault(); moveDraw(e); }, { passive: false });
+    window.addEventListener('touchend', endDraw);
+
+    // --- Botones ---
+    document.getElementById('btnPlay').addEventListener('click', () => {
+        if (isSimulating) return;
+        isSimulating = true;
+        document.getElementById('btnPlay').style.display = 'none';
+        document.getElementById('hint').style.display = 'none';
+        carComposite.bodies.forEach(b => Body.setStatic(b, false));
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => loadLevel(currentLevel));
+    document.getElementById('btnNext').addEventListener('click', () => {
+        currentLevel = (currentLevel + 1) % 3;
+        loadLevel(currentLevel);
+    });
+
+    // --- Dibujar elementos con estilo de la referencia ---
+    function drawBricks(p) {
+        const pos = p.body.position;
+        ctx.save();
+        ctx.translate(pos.x, pos.y);
+        ctx.fillStyle = brickPattern;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+
+        // Sombra lateral 3D para los bloques
+        ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        if (p.floating) {
+            ctx.fillStyle = 'rgba(0,0,0,0.18)';
+            ctx.fillRect(-p.w / 2, p.h / 2 - 4, p.w, 4);
         }
+        ctx.restore();
+    }
 
-        render.canvas.addEventListener('mousedown', startDraw);
-        render.canvas.addEventListener('mousemove', draw);
-        window.addEventListener('mouseup', endDraw);
-        render.canvas.addEventListener('touchstart', startDraw, { passive: false });
-        render.canvas.addEventListener('touchmove', (e) => { e.preventDefault(); draw(e); }, { passive: false });
-        window.addEventListener('touchend', endDraw);
+    function drawFlag() {
+        // Mástil negro
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(goalX - 3, goalY - 95, 6, 95);
+        // Bandera roja rectangular
+        ctx.fillStyle = '#ef1a1a';
+        ctx.fillRect(goalX + 3, goalY - 95, 42, 30);
+    }
 
-        // Botones
-        document.getElementById('btnPlay').addEventListener('click', () => {
-            if (isSimulating) return;
-            isSimulating = true;
-            document.getElementById('btnPlay').style.display = 'none';
-
-            // Activar físicas del auto
-            carComposite.bodies.forEach(b => Body.setStatic(b, false));
-        });
-
-        document.getElementById('btnReset').addEventListener('click', () => {
-            loadLevel(currentLevel);
-        });
-
-        document.getElementById('btnNext').addEventListener('click', () => {
-            currentLevel = (currentLevel + 1) % levels.length;
-            loadLevel(currentLevel);
-        });
-
-        // Motor del auto y detección de meta
-        Events.on(engine, 'beforeUpdate', () => {
-            if (isSimulating && wheels.length === 2) {
-                wheels.forEach(w => {
-                    if (w.angularVelocity < 0.35) {
-                        Body.setAngularVelocity(w, w.angularVelocity + 0.025);
-                    }
-                });
+    function drawSmoke() {
+        if (chassis && Math.random() < (isSimulating ? 0.45 : 0.15)) {
+            smokeParticles.push({
+                x: chassis.position.x - 32 * Math.cos(chassis.angle),
+                y: chassis.position.y - 32 * Math.sin(chassis.angle) + 8,
+                r: 5 + Math.random() * 5,
+                alpha: 0.85
+            });
+        }
+        for (let i = smokeParticles.length - 1; i >= 0; i--) {
+            const s = smokeParticles[i];
+            s.x -= 0.7;
+            s.y -= 0.4;
+            s.r += 0.15;
+            s.alpha -= 0.025;
+            if (s.alpha <= 0) {
+                smokeParticles.splice(i, 1);
+            } else {
+                ctx.fillStyle = `rgba(255,255,255,${s.alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
             }
-        });
+        }
+    }
 
-        Events.on(engine, 'collisionStart', (event) => {
-            if (!isSimulating) return;
-            event.pairs.forEach(pair => {
-                const isGoal = pair.bodyA === goalZone || pair.bodyB === goalZone;
-                const isCar = carComposite.bodies.includes(pair.bodyA) || carComposite.bodies.includes(pair.bodyB);
-                if (isGoal && isCar) {
-                    document.getElementById('msg').style.display = 'block';
-                    document.getElementById('btnNext').style.display = 'inline-block';
-                    isSimulating = false;
+    function drawCar() {
+        // Chasis rojo compacto (estilo hatchback)
+        ctx.save();
+        ctx.translate(chassis.position.x, chassis.position.y);
+        ctx.rotate(chassis.angle);
+
+        ctx.fillStyle = '#ef1f1f';
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-29, 8);
+        ctx.lineTo(-27, -6);
+        ctx.quadraticCurveTo(-20, -24, -4, -24);
+        ctx.lineTo(12, -23);
+        ctx.quadraticCurveTo(22, -20, 26, -6);
+        ctx.quadraticCurveTo(32, -2, 30, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Ventanilla
+        ctx.fillStyle = '#bae6fd';
+        ctx.beginPath();
+        ctx.moveTo(-18, -6);
+        ctx.quadraticCurveTo(-14, -18, -2, -18);
+        ctx.lineTo(10, -17);
+        ctx.quadraticCurveTo(16, -15, 19, -6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Faro delantero
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(25, -1, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Ruedas
+        wheels.forEach(w => {
+            ctx.save();
+            ctx.translate(w.position.x, w.position.y);
+            ctx.rotate(w.angle);
+            ctx.fillStyle = '#111827';
+            ctx.beginPath();
+            ctx.arc(0, 0, 11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#e5e7eb';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#374151';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-5, 0); ctx.lineTo(5, 0);
+            ctx.moveTo(0, -5); ctx.lineTo(0, 5);
+            ctx.stroke();
+            ctx.restore();
+        });
+    }
+
+    function drawStrokes() {
+        ctx.save();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 7;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        const renderPath = (pts) => {
+            if (pts.length < 2) return;
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) {
+                ctx.lineTo(pts[i].x, pts[i].y);
+            }
+            ctx.stroke();
+        };
+
+        allStrokes.forEach(renderPath);
+        if (currentStroke.length > 1) renderPath(currentStroke);
+        ctx.restore();
+    }
+
+    function loop() {
+        Engine.update(engine, 1000 / 60);
+
+        if (isSimulating && !hasWon) {
+            wheels.forEach(w => {
+                if (w.angularVelocity < 0.34) {
+                    Body.setAngularVelocity(w, w.angularVelocity + 0.028);
                 }
             });
-        });
 
-        // Iniciar nivel 1
-        loadLevel(0);
-    </script>
+            if (Math.abs(chassis.position.x - goalX) < 34 && chassis.position.y < goalY + 20) {
+                hasWon = true;
+                document.getElementById('msg-title').innerText =
+                    currentLevel === 2 ? '¡Completaste todos!' : '¡Nivel Superado!';
+                document.getElementById('btnNext').innerText =
+                    currentLevel === 2 ? 'Jugar de Nuevo' : 'Siguiente Nivel ➡';
+                document.getElementById('msg').style.display = 'block';
+            }
+
+            if (chassis.position.y > H + 100) {
+                loadLevel(currentLevel);
+            }
+        }
+
+        ctx.clearRect(0, 0, W, H);
+        drawFlag();
+        platforms.forEach(drawBricks);
+        drawStrokes();
+        drawSmoke();
+        drawCar();
+
+        requestAnimationFrame(loop);
+    }
+
+    loadLevel(0);
+    loop();
+</script>
 </body>
 </html>
