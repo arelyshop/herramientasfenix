@@ -28,6 +28,18 @@
             color: #0f172a;
         }
         /* Estilos limpios para el contenido extraído de Word */
+        .docx-paper {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.08);
+            max-width: 816px;
+            min-height: 900px;
+            margin: 0 auto;
+            padding: 3rem 3.5rem;
+        }
+        @media (max-width: 640px) {
+            .docx-paper { padding: 1.5rem 1.25rem; min-height: auto; }
+        }
         .docx-content h1 { font-size: 1.75rem; font-weight: 700; margin: 1.2rem 0 0.6rem; color: #0f172a; }
         .docx-content h2 { font-size: 1.35rem; font-weight: 600; margin: 1rem 0 0.5rem; color: #1e293b; }
         .docx-content h3 { font-size: 1.15rem; font-weight: 600; margin: 0.8rem 0 0.4rem; color: #334155; }
@@ -49,9 +61,78 @@
             background-color: #eef2ff !important;
             transform: scale(1.01);
         }
+
+        /* Estilo original Excel */
+        .excel-grid {
+            border-collapse: collapse;
+            font-family: 'Calibri', 'Inter', sans-serif;
+            font-size: 13px;
+            background: #fff;
+        }
+        .excel-grid th.excel-col-header {
+            background: #f3f2f1;
+            color: #323130;
+            font-weight: 600;
+            border: 1px solid #d4d4d4;
+            padding: 4px 10px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 2;
+        }
+        .excel-grid td.excel-row-header {
+            background: #f3f2f1;
+            color: #605e5c;
+            font-weight: 500;
+            border: 1px solid #d4d4d4;
+            padding: 3px 8px;
+            text-align: center;
+            min-width: 40px;
+            position: sticky;
+            left: 0;
+            z-index: 1;
+        }
+        .excel-grid td.excel-cell {
+            border: 1px solid #e1dfdd;
+            padding: 4px 8px;
+            color: #201f1e;
+            white-space: nowrap;
+        }
+        .excel-grid tr:hover td.excel-cell {
+            background-color: #f3f9f5;
+        }
+        .excel-grid th.excel-corner {
+            background: #f3f2f1;
+            border: 1px solid #d4d4d4;
+            position: sticky;
+            top: 0;
+            left: 0;
+            z-index: 3;
+        }
+
+        /* Estilo original PowerPoint 16:9 */
+        .ppt-slide {
+            aspect-ratio: 16 / 9;
+            background: #ffffff;
+            border: 1px solid #d4d4d8;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+            position: relative;
+            overflow: hidden;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
+
+    <!-- Overlay global para arrastrar y soltar un archivo nuevo en cualquier momento -->
+    <div id="globalDropOverlay" class="hidden fixed inset-0 z-50 bg-indigo-900/60 backdrop-blur-sm flex items-center justify-center p-6 pointer-events-none">
+        <div class="bg-white/95 border-4 border-dashed border-indigo-500 rounded-3xl p-10 text-center max-w-md w-full shadow-2xl">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="file-plus" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900 mb-1">Suelta tu archivo aquí</h3>
+            <p class="text-sm text-slate-500">Se abrirá automáticamente en Magic</p>
+        </div>
+    </div>
 
     <!-- Barra Superior -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
@@ -69,17 +150,18 @@
 
             <!-- Acciones de cabecera (visibles cuando hay archivo cargado) -->
             <div id="headerActions" class="hidden flex items-center gap-2 sm:gap-3">
-                <div id="fileBadge" class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-medium text-slate-700 max-w-[220px]">
+                <div id="fileBadge" class="hidden md:flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-lg text-xs font-medium text-slate-700 max-w-[220px]">
                     <span id="fileTypeDot" class="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></span>
                     <span id="fileNameLabel" class="truncate">documento.pdf</span>
                 </div>
                 <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white transition shadow-sm">
-                    <i data-lucide="upload" class="w-4 h-4"></i>
-                    <span>Abrir otro</span>
+                    <i data-lucide="folder-open" class="w-4 h-4"></i>
+                    <span>Abrir nuevo</span>
                     <input type="file" id="headerFileInput" class="hidden" accept=".csv,.xlsx,.xls,.docx,.pdf,.pptx,.txt">
                 </label>
-                <button onclick="resetApp()" title="Cerrar archivo" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">
-                    <i data-lucide="x" class="w-4 h-4"></i>
+                <button onclick="resetApp()" title="Cerrar documento" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 transition">
+                    <i data-lucide="x-circle" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Cerrar</span>
                 </button>
             </div>
         </div>
@@ -177,6 +259,7 @@
         const mainFileInput = document.getElementById('mainFileInput');
         const headerFileInput = document.getElementById('headerFileInput');
         const loadingText = document.getElementById('loadingText');
+        const globalDropOverlay = document.getElementById('globalDropOverlay');
 
         // Estado global para tablas (Excel/CSV) y PDF
         let currentWorkbook = null;
@@ -254,6 +337,33 @@
             if (e.target.files[0]) handleFile(e.target.files[0]);
         });
 
+        // Arrastre global: permite soltar un archivo nuevo incluso con uno ya abierto
+        let dragCounter = 0;
+        window.addEventListener('dragenter', e => {
+            e.preventDefault();
+            dragCounter++;
+            if (viewerView.classList.contains('hidden')) return;
+            globalDropOverlay.classList.remove('hidden');
+        });
+        window.addEventListener('dragover', e => e.preventDefault());
+        window.addEventListener('dragleave', e => {
+            e.preventDefault();
+            dragCounter--;
+            if (dragCounter <= 0) {
+                dragCounter = 0;
+                globalDropOverlay.classList.add('hidden');
+            }
+        });
+        window.addEventListener('drop', e => {
+            e.preventDefault();
+            dragCounter = 0;
+            globalDropOverlay.classList.add('hidden');
+            if (!viewerView.classList.contains('hidden')) {
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file);
+            }
+        });
+
         // Procesador principal según extensión
         async function handleFile(file) {
             const ext = file.name.split('.').pop().toLowerCase();
@@ -292,25 +402,152 @@
         }
 
         // ============================================================
-        // 1. EXCEL (XLSX, XLS) y CSV -> Tabla limpia con búsqueda
+        // 1. EXCEL (XLSX, XLS) y CSV -> Estilo original con cuadrícula y pestañas
         // ============================================================
+        function getExcelColName(index) {
+            let name = '';
+            while (index >= 0) {
+                name = String.fromCharCode((index % 26) + 65) + name;
+                index = Math.floor(index / 26) - 1;
+            }
+            return name;
+        }
+
         async function renderSpreadsheet(file) {
             const data = await file.arrayBuffer();
             currentWorkbook = XLSX.read(data, { type: 'array' });
             const sheetNames = currentWorkbook.SheetNames;
 
+            viewerToolbar.className = "bg-[#217346] text-white border-b border-[#185c37] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3";
             viewerToolbar.innerHTML = `
                 <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-bold uppercase tracking-wider bg-white/20 px-2 py-1 rounded">Excel / Tabla</span>
                     ${sheetNames.length > 1 ? `
-                        <select id="sheetSelector" class="text-xs sm:text-sm border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <select id="sheetSelector" class="text-xs sm:text-sm text-slate-900 border border-white/30 rounded-lg px-2.5 py-1 bg-white focus:outline-none">
                             ${sheetNames.map(name => `<option value="${name}">${name}</option>`).join('')}
                         </select>
-                    ` : `<span class="text-xs font-semibold text-slate-600 px-2 py-1 bg-slate-200/70 rounded-md">${sheetNames[0]}</span>`}
-                    <span id="rowCountBadge" class="text-xs text-slate-500"></span>
+                    ` : `<span class="text-xs font-medium text-emerald-50 px-2 py-0.5">${sheetNames[0]}</span>`}
+                    <span id="rowCountBadge" class="text-xs text-emerald-100"></span>
                 </div>
                 <div class="relative w-full sm:w-64">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-                    <input id="tableSearch" type="text" placeholder="Filtrar datos..." class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <input id="tableSearch" type="text" placeholder="Buscar en celdas..." class="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm text-slate-900 border-0 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                </div>
+            `;
+
+            const loadSheet = (name) => {
+                const sheet = currentWorkbook.Sheets[name];
+                currentTableRows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+                drawTable(currentTableRows);
+            };
+
+            loadSheet(sheetNames[0]);
+
+            const selector = document.getElementById('sheetSelector');
+            if (selector) {
+                selector.addEventListener('change', e => loadSheet(e.target.value));
+            }
+
+            document.getElementById('tableSearch').addEventListener('input', e => {
+                const term = e.target.value.toLowerCase().trim();
+                if (!term) return drawTable(currentTableRows);
+                const header = currentTableRows[0] || [];
+                const filtered = currentTableRows.slice(1).filter(row =>
+                    row.some(cell => String(cell).toLowerCase().includes(term))
+                );
+                drawTable([header, ...filtered]);
+            });
+        }
+
+        function drawTable(rows) {
+            const countBadge = document.getElementById('rowCountBadge');
+            if (!rows || rows.length === 0) {
+                viewerContent.innerHTML = `<p class="text-slate-500 text-sm text-center py-10">Esta hoja está vacía.</p>`;
+                if (countBadge) countBadge.textContent = '0 filas';
+                return;
+            }
+
+            const maxRows = 500;
+            const displayRows = rows.slice(0, maxRows + 1);
+            const colCount = displayRows.reduce((max, r) => Math.max(max, r.length), 0);
+
+            if (countBadge) {
+                countBadge.textContent = `${rows.length} filas${rows.length > maxRows + 1 ? ` (mostrando ${maxRows})` : ''}`;
+            }
+
+            const colHeaders = Array.from({ length: colCount }, (_, i) => getExcelColName(i));
+
+            const html = `
+                <div class="overflow-auto border border-[#d4d4d4] rounded-md bg-white max-h-[70vh]">
+                    <table class="excel-grid min-w-full">
+                        <thead>
+                            <tr>
+                                <th class="excel-corner w-10"></th>
+                                ${colHeaders.map(c => `<th class="excel-col-header">${c}</th>`).join('')}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${displayRows.map((row, rIdx) => `
+                                <tr>
+                                    <td class="excel-row-header">${rIdx + 1}</td>
+                                    ${colHeaders.map((_, cIdx) => {
+                                        const val = row[cIdx] ?? '';
+                                        const isFirstRow = rIdx === 0;
+                                        return `<td class="excel-cell ${isFirstRow ? 'font-semibold bg-[#f8f9fa]' : ''}">${escapeHtml(val)}</td>`;
+                                    }).join('')}
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            viewerContent.className = "flex-1 overflow-auto p-3 sm:p-4 bg-[#f3f2f1] min-h-[60vh]";
+            viewerContent.innerHTML = html;
+        }
+
+        // ============================================================
+        // 2. WORD (.docx) -> Estilo hoja de papel Word
+        // ============================================================
+        async function renderDocx(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.convertToHtml({ arrayBuffer });
+
+            viewerToolbar.className = "bg-[#2b579a] text-white border-b border-[#1e3f73] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3";
+            viewerToolbar.innerHTML = `
+                <span class="text-xs font-bold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded">Word</span>
+                <span class="text-xs text-blue-100">Vista de documento</span>
+            `;
+
+            viewerContent.className = "flex-1 overflow-auto p-4 sm:p-8 bg-[#e5e7eb] min-h-[60vh]";
+            viewerContent.innerHTML = `
+                <article class="docx-paper docx-content rounded-sm">
+                    ${result.value || '<p class="text-slate-400 text-center">Sin contenido visible.</p>'}
+                </article>
+            `;
+        }
+
+        // ============================================================
+        // 3. PDF -> Estilo visor PDF clásico (fondo oscuro)
+        // ============================================================
+        async function renderPdf(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            currentPdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            currentPdfPage = 1;
+
+            viewerToolbar.className = "bg-[#323639] text-white border-b border-slate-700 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3";
+            viewerToolbar.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <button id="prevPdfBtn" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium disabled:opacity-40 transition">Anterior</button>
+                    <span id="pdfPageInfo" class="text-xs sm:text-sm font-medium text-slate-200 min-w-[95px] text-center">Página 1 / ${currentPdfDoc.numPages}</span>
+                    <button id="nextPdfBtn" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium disabled:opacity-40 transition">Siguiente</button>
+                </div>
+                <span class="text-xs text-rose-200 bg-rose-500/30 border border-rose-400/30 px-2.5 py-1 rounded font-bold uppercase tracking-wider">PDF</span>
+            `;
+
+            viewerContent.className = "flex-1 overflow-auto p-4 sm:p-6 bg-[#525659] min-h-[60vh]";
+            viewerContent.innerHTML = `
+                <div class="flex justify-center">
+                    <canvas id="pdfCanvas" class="shadow-2xl bg-white max-w-full h-auto"></canvas>
                 </div>
             `;
 
@@ -379,73 +616,7 @@
         }
 
         // ============================================================
-        // 2. WORD (.docx) -> Solo contenido estructurado limpio
-        // ============================================================
-        async function renderDocx(file) {
-            const arrayBuffer = await file.arrayBuffer();
-            const result = await mammoth.convertToHtml({ arrayBuffer });
-
-            viewerToolbar.innerHTML = `
-                <span class="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-md">Documento Word (Lectura limpia)</span>
-                <span class="text-xs text-slate-500">Solo texto y estructura esencial</span>
-            `;
-
-            viewerContent.innerHTML = `
-                <article class="docx-content max-w-3xl mx-auto py-2">
-                    ${result.value || '<p class="text-slate-400 text-center">Sin contenido visible.</p>'}
-                </article>
-            `;
-        }
-
-        // ============================================================
-        // 3. PDF -> Renderizado ligero página por página
-        // ============================================================
-        async function renderPdf(file) {
-            const arrayBuffer = await file.arrayBuffer();
-            currentPdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-            currentPdfPage = 1;
-
-            viewerToolbar.innerHTML = `
-                <div class="flex items-center gap-2">
-                    <button id="prevPdfBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium disabled:opacity-40">Anterior</button>
-                    <span id="pdfPageInfo" class="text-xs sm:text-sm font-medium text-slate-700 min-w-[90px] text-center">Página 1 / ${currentPdfDoc.numPages}</span>
-                    <button id="nextPdfBtn" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium disabled:opacity-40">Siguiente</button>
-                </div>
-                <span class="text-xs text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-1 rounded-md font-medium">PDF</span>
-            `;
-
-            viewerContent.innerHTML = `
-                <div class="flex justify-center bg-slate-100 rounded-xl p-2 sm:p-4 overflow-auto">
-                    <canvas id="pdfCanvas" class="shadow-md bg-white rounded-md max-w-full h-auto"></canvas>
-                </div>
-            `;
-
-            const renderPage = async (num) => {
-                const page = await currentPdfDoc.getPage(num);
-                const viewport = page.getViewport({ scale: 1.4 });
-                const canvas = document.getElementById('pdfCanvas');
-                const ctx = canvas.getContext('2d');
-                canvas.width = viewport.width;
-                canvas.height = viewport.height;
-
-                await page.render({ canvasContext: ctx, viewport }).promise;
-                document.getElementById('pdfPageInfo').textContent = `Página ${num} / ${currentPdfDoc.numPages}`;
-                document.getElementById('prevPdfBtn').disabled = num <= 1;
-                document.getElementById('nextPdfBtn').disabled = num >= currentPdfDoc.numPages;
-            };
-
-            document.getElementById('prevPdfBtn').onclick = () => {
-                if (currentPdfPage > 1) renderPage(--currentPdfPage);
-            };
-            document.getElementById('nextPdfBtn').onclick = () => {
-                if (currentPdfPage < currentPdfDoc.numPages) renderPage(++currentPdfPage);
-            };
-
-            await renderPage(1);
-        }
-
-        // ============================================================
-        // 4. POWERPOINT (.pptx) -> Extracción ligera del texto por diapositiva
+        // 4. POWERPOINT (.pptx) -> Estilo diapositivas 16:9
         // ============================================================
         async function renderPptx(file) {
             const arrayBuffer = await file.arrayBuffer();
@@ -473,27 +644,33 @@
                 const paragraphs = textNodes.map(n => n.textContent.trim()).filter(Boolean);
 
                 slidesHtml.push(`
-                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 shadow-xs">
-                        <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-200">
-                            <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Diapositiva ${i + 1}</span>
-                            <span class="text-[11px] text-slate-400">${paragraphs.length} bloques</span>
-                        </div>
-                        <div class="space-y-1.5 text-sm text-slate-800">
+                    <div class="ppt-slide rounded-md p-6 sm:p-10 flex flex-col justify-between border-t-4 border-t-[#d24726]">
+                        <div class="space-y-3 overflow-auto">
                             ${paragraphs.length
-                                ? paragraphs.map(p => `<p class="leading-relaxed">${escapeHtml(p)}</p>`).join('')
-                                : '<p class="text-slate-400 italic">Diapositiva sin texto (solo imágenes o gráficos).</p>'}
+                                ? paragraphs.map((p, idx) =>
+                                    idx === 0
+                                        ? `<h3 class="text-lg sm:text-2xl font-bold text-slate-900 leading-snug">${escapeHtml(p)}</h3>`
+                                        : `<p class="text-sm sm:text-base text-slate-700 leading-relaxed">${escapeHtml(p)}</p>`
+                                  ).join('')
+                                : '<p class="text-slate-400 italic text-center my-auto">Diapositiva sin texto visible.</p>'}
+                        </div>
+                        <div class="pt-3 mt-4 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400">
+                            <span>Diapositiva ${i + 1} de ${slideFiles.length}</span>
+                            <span>Magic PPTX</span>
                         </div>
                     </div>
                 `);
             }
 
+            viewerToolbar.className = "bg-[#d24726] text-white border-b border-[#a8381d] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3";
             viewerToolbar.innerHTML = `
-                <span class="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-md">PowerPoint (${slideFiles.length} diapositivas)</span>
-                <span class="text-xs text-slate-500">Vista rápida: solo contenido de texto</span>
+                <span class="text-xs font-bold uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded">PowerPoint (${slideFiles.length} diapositivas)</span>
+                <span class="text-xs text-orange-100">Vista de diapositivas 16:9</span>
             `;
 
+            viewerContent.className = "flex-1 overflow-auto p-4 sm:p-8 bg-[#e6e6e6] min-h-[60vh]";
             viewerContent.innerHTML = `
-                <div class="max-w-4xl mx-auto grid grid-cols-1 gap-4">
+                <div class="max-w-4xl mx-auto grid grid-cols-1 gap-6">
                     ${slidesHtml.join('')}
                 </div>
             `;
@@ -504,7 +681,9 @@
         // ============================================================
         async function renderTxt(file) {
             const text = await file.text();
+            viewerToolbar.className = "bg-slate-100 text-slate-800 border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3";
             viewerToolbar.innerHTML = `<span class="text-xs font-semibold text-slate-700 bg-slate-200 px-2.5 py-1 rounded-md">Texto plano</span>`;
+            viewerContent.className = "flex-1 overflow-auto p-4 sm:p-6 bg-white min-h-[60vh]";
             viewerContent.innerHTML = `<pre class="max-w-4xl mx-auto whitespace-pre-wrap text-sm text-slate-800 font-mono leading-relaxed">${escapeHtml(text)}</pre>`;
         }
 
